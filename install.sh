@@ -4,6 +4,7 @@
 set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)/skills"
 TOOL="${1:-}"; SCOPE="${2:-}"
+RETIRED="vibe-plan"  # v0.2에서 vibe-start로 합쳐짐
 
 dest() {  # 도구별 스킬 폴더 (공식 문서 기준, 2026-12)
   if [ "$SCOPE" = "--project" ]; then
@@ -27,6 +28,7 @@ install_one() {
   local d; d="$(dest "$1")"
   if [ -z "$d" ]; then echo "- $1: 프로젝트 설치 미지원 (--project 없이 다시 실행)"; return; fi
   mkdir -p "$d"
+  for old in $RETIRED; do rm -rf "${d:?}/$old"; done  # 예전 버전에서 합쳐진 스킬 정리
   for s in "$SRC"/*/; do
     n="$(basename "$s")"
     rm -rf "${d:?}/$n"; cp -R "$s" "$d/$n"

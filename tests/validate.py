@@ -1,10 +1,12 @@
-"""agentskills.io 규칙 검사 + 분량 상한. 실행: python3 tests/validate.py"""
+"""agentskills.io 규칙 검사 + 분량 상한 + 참조 파일 링크. 실행: python3 tests/validate.py"""
 import pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent / "skills"
 errs, total = [], 0
-for d in sorted(p for p in root.iterdir() if p.is_dir()):
+dirs = sorted(p for p in root.iterdir() if p.is_dir())
+names = {d.name for d in dirs}
+for d in dirs:
     t = (d / "SKILL.md").read_text(encoding="utf-8")
-    total += len(t.encode())
+    total += sum(len(f.read_bytes()) for f in d.rglob("*.md"))
     m = re.match(r"^---\n(.*?)\n---\n", t, re.S)
     if not m: errs.append(f"{d.name}: frontmatter 없음"); continue
     fm = dict(re.findall(r"^(\w[\w-]*):\s*(.*)$", m.group(1), re.M))
@@ -12,6 +14,10 @@ for d in sorted(p for p in root.iterdir() if p.is_dir()):
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", d.name) or len(d.name) > 64: errs.append(f"{d.name}: name 형식")
     if not 0 < len(fm.get("description", "")) <= 1024: errs.append(f"{d.name}: description 길이")
     if len(t.splitlines()) > 150: errs.append(f"{d.name}: 150줄 초과")
-if total > 30_000: errs.append(f"전체 {total}B > 30KB")
-print("\n".join(errs) or f"ok: {len(list(root.iterdir()))}개, {total}B")
+    for link in re.findall(r"\]\(([^)#]+)\)", t):  # 상대 링크가 실제 파일인지
+        if not link.startswith("http") and not (d / link).exists(): errs.append(f"{d.name}: 없는 파일 링크 {link}")
+    for ref in re.findall(r"`(vibe-[a-z]+)`", t):  # 다른 스킬 이름이 실제로 있는지
+        if ref not in names: errs.append(f"{d.name}: 없는 스킬 {ref}")
+if total > 40_000: errs.append(f"전체 {total}B > 40KB")
+print("\n".join(errs) or f"ok: {len(dirs)}개, {total}B")
 sys.exit(1 if errs else 0)
