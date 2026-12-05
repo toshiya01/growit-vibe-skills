@@ -2,6 +2,7 @@
 import pathlib, re, sys
 root = pathlib.Path(__file__).resolve().parent.parent / "skills"
 errs, total = [], 0
+version = (root.parent / "VERSION").read_text().strip()
 dirs = sorted(p for p in root.iterdir() if p.is_dir())
 names = {d.name for d in dirs}
 for d in dirs:
@@ -12,7 +13,11 @@ for d in dirs:
     fm = dict(re.findall(r"^(\w[\w-]*):\s*(.*)$", m.group(1), re.M))
     if fm.get("name") != d.name: errs.append(f"{d.name}: name이 폴더명과 다름")
     if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", d.name) or len(d.name) > 64: errs.append(f"{d.name}: name 형식")
+    desc = fm.get("description", "")
+    if desc[:1] in "\"'" and desc[-1:] != desc[:1]: errs.append(f"{d.name}: description이 따옴표로 시작하면 YAML이 깨짐(따옴표로 끝나지 않음)")
     if not 0 < len(fm.get("description", "")) <= 1024: errs.append(f"{d.name}: description 길이")
+    mv = re.search(r'^  version: "([^"]*)"$', m.group(1), re.M)
+    if not mv or mv.group(1) != version: errs.append(f"{d.name}: metadata.version이 VERSION({version})과 다름")
     if len(t.splitlines()) > 150: errs.append(f"{d.name}: 150줄 초과")
     for link in re.findall(r"\]\(([^)#]+)\)", t):  # 상대 링크가 실제 파일인지
         if not link.startswith("http") and not (d / link).exists(): errs.append(f"{d.name}: 없는 파일 링크 {link}")
@@ -23,5 +28,5 @@ for f in root.glob("*/references/*.md"): shared.setdefault(f.name, []).append(f)
 for name, fs in shared.items():
     if len({f.read_bytes() for f in fs}) > 1: errs.append(f"references/{name}: 복사본 내용이 다름 ({', '.join(f.parent.parent.name for f in fs)})")
 if total > 40_000: errs.append(f"전체 {total}B > 40KB")
-print("\n".join(errs) or f"ok: {len(dirs)}개, {total}B")
+print("\n".join(errs) or f"ok: v{version}, {len(dirs)}개, {total}B")
 sys.exit(1 if errs else 0)

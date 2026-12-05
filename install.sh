@@ -1,10 +1,25 @@
 #!/usr/bin/env bash
-# Growit Vibe Skills 설치: ./install.sh <claude|codex|antigravity|grok|hermes|all> [--project]
+# Growit Vibe Skills 설치·업데이트
+#   ./install.sh <claude|codex|antigravity|grok|hermes|all> [--project] [--link]
+#   ./install.sh update [--project]     최신 버전 받기(git pull) + 설치된 곳 모두 다시 설치
+#   ./install.sh --version [--project]  저장소 버전과 설치된 버전 비교
 # --project: 현재 폴더(프로젝트)에만 설치. 없으면 내 컴퓨터 전체(전역)에 설치.
+# --link   : 복사 대신 링크. git pull만 하면 바로 반영된다(스킬을 고치는 사람용).
 set -euo pipefail
-SRC="$(cd "$(dirname "$0")" && pwd)/skills"
-TOOL="${1:-}"; SCOPE="${2:-}"
+ROOT="$(cd "$(dirname "$0")" && pwd)"; SRC="$ROOT/skills"
+VERSION="$(cat "$ROOT/VERSION")"
 RETIRED="vibe-plan"  # v0.2에서 vibe-start로 합쳐짐
+TOOLS="claude codex antigravity grok hermes"
+MANIFEST=".growit-vibe-manifest"  # 설치한 파일의 지문. 사용자가 고친 파일을 찾는 데 쓴다.
+
+CMD=""; SCOPE=""; LINK=""
+for a in "$@"; do
+  case "$a" in
+    --project) SCOPE="--project" ;;
+    --link) LINK=1 ;;
+    *) CMD="$a" ;;
+  esac
+done
 
 dest() {  # 도구별 스킬 폴더 (공식 문서 기준, 2026-12)
   if [ "$SCOPE" = "--project" ]; then
@@ -24,21 +39,96 @@ dest() {  # 도구별 스킬 폴더 (공식 문서 기준, 2026-12)
   fi
 }
 
-install_one() {
-  local d; d="$(dest "$1")"
-  if [ -z "$d" ]; then echo "- $1: 프로젝트 설치 미지원 (--project 없이 다시 실행)"; return; fi
+installed_version() {  # $1 = 스킬 폴더. 설치된 vibe-start의 버전(없으면 빈 값)
+  local f="$1/vibe-start/SKILL.md"
+  [ -f "$f" ] && sed -n 's/^  version: "\(.*\)"$/\1/p' "$f" | head -1 || true
+}
+
+backup_changed() {  # 덮어쓰기 전에, 사용자가 고친 설치본을 백업한다
+  local d="$1" tool="$2" changed="" n
+  for s in "$d"/vibe-*/; do
+    [ -d "$s" ] || continue; [ -L "${s%/}" ] && continue  # 링크는 원본이 저장소라 백업 불필요
+    n="$(basename "$s")"
+    if [ -f "$d/$MANIFEST" ]; then
+      # 지문과 다르거나, 지문에 없는 새 파일이 있으면 "고친 것"
+      if ! (cd "$d" && grep " $n/" "$MANIFEST" | shasum -a 256 -c --status 2>/dev/null) \
+         || [ "$(cd "$d" && find "$n" -type f | wc -l)" -ne "$(grep -c " $n/" "$d/$MANIFEST" || true)" ]; then
+        changed="$changed $n"
+      fi
+    else
+      changed="$changed $n"  # 지문이 없는 예전 설치본(v0.2 이하)은 확인할 수 없어 일단 백업
+    fi
+  done
+  if [ -n "$changed" ]; then
+    local b; b="$HOME/.growit-vibe-backup/$(date +%Y%m%d-%H%M%S)-$$/$tool"
+    mkdir -p "$b"; for n in $changed; do cp -R "$d/$n" "$b/$n"; done
+    if [ -f "$d/$MANIFEST" ]; then
+      echo "  ! 직접 고친 스킬이 있어 백업했어요:$changed → $b"
+    else
+      echo "  · 예전 설치본을 백업했어요 → $b"
+    fi
+  fi
+}
+
+install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
+  local tool="$1" link="${2:-}" d n
+  d="$(dest "$tool")"
+  if [ -z "$d" ]; then echo "- $tool: 프로젝트 설치 미지원 (--project 없이 다시 실행)"; return; fi
   mkdir -p "$d"
+  backup_changed "$d" "$tool"
   for old in $RETIRED; do rm -rf "${d:?}/$old"; done  # 예전 버전에서 합쳐진 스킬 정리
   for s in "$SRC"/*/; do
     n="$(basename "$s")"
-    rm -rf "${d:?}/$n"; cp -R "$s" "$d/$n"
+    rm -rf "${d:?}/$n"
+    if [ -n "$link" ]; then ln -s "$SRC/$n" "$d/$n"; else cp -R "$s" "$d/$n"; fi
   done
-  echo "- $1: $d 에 $(ls -d "$SRC"/*/ | wc -l | tr -d ' ')개 설치"
+  if [ -n "$link" ]; then
+    rm -f "$d/$MANIFEST"
+  else
+    (cd "$d" && find vibe-* -type f -print0 | xargs -0 shasum -a 256 > "$MANIFEST")
+  fi
+  echo "- $tool: $d 에 v$VERSION $(ls -d "$SRC"/*/ | wc -l | tr -d ' ')개 $([ -n "$link" ] && echo 링크 || echo 설치)"
 }
 
-case "$TOOL" in
-  claude|codex|antigravity|grok|hermes) install_one "$TOOL" ;;
-  all) for t in claude codex antigravity grok hermes; do install_one "$t"; done ;;
-  *) echo "사용법: ./install.sh <claude|codex|antigravity|grok|hermes|all> [--project]"; exit 1 ;;
+installed_dirs() {  # 설치된 폴더마다 한 줄: "<폴더>|<도구들>" (codex/antigravity/grok은 프로젝트 폴더를 같이 씀)
+  local t d seen="" names
+  for t in $TOOLS; do
+    d="$(dest "$t")"; [ -n "$d" ] && [ -d "$d/vibe-start" ] || continue
+    case " $seen " in *" $d "*) continue ;; esac
+    seen="$seen $d"; names=""
+    for u in $TOOLS; do [ "$(dest "$u")" = "$d" ] && names="${names:+${names}/}$u"; done
+    echo "$d|$names"
+  done
+}
+
+show_version() {
+  echo "저장소: v$VERSION"
+  local d names v
+  installed_dirs | while IFS='|' read -r d names; do
+    v="$(installed_version "$d")"
+    printf -- "- %s: v%s%s%s\n" "$names" "${v:-0.2 이하}" \
+      "$([ -L "$d/vibe-start" ] && echo ' (링크)')" \
+      "$([ "$v" != "$VERSION" ] && [ ! -L "$d/vibe-start" ] && echo ' → ./install.sh update 필요')"
+  done
+}
+
+case "$CMD" in
+  claude|codex|antigravity|grok|hermes) install_one "$CMD" "$LINK" ;;
+  all) for t in $TOOLS; do install_one "$t" "$LINK"; done ;;
+  --version|version) show_version; exit 0 ;;
+  update)
+    if [ -d "$ROOT/.git" ]; then
+      echo "최신 버전 받는 중…"
+      git -C "$ROOT" pull --ff-only || {
+        echo "최신 버전을 받지 못했어요(인터넷 연결, GitHub 로그인, 이 폴더에서 직접 고친 파일을 확인하세요). 설치는 바꾸지 않았습니다."; exit 1; }
+    fi
+    exec "$ROOT/install.sh" _reinstall $SCOPE ;;  # 새로 받은 install.sh로 이어서 실행
+  _reinstall)
+    list="$(installed_dirs)"
+    [ -n "$list" ] || { echo "설치된 곳이 없습니다. 먼저 ./install.sh <도구> 로 설치하세요."; exit 1; }
+    while IFS='|' read -r d names; do
+      install_one "${names%%/*}" "$([ -L "$d/vibe-start" ] && echo 1)"  # 링크였으면 링크로 유지
+    done <<< "$list" ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
-echo "완료. 사용 중인 도구를 새로 시작하면 스킬이 보입니다."
+echo "완료(v$VERSION). 사용 중인 도구를 새로 시작하면 스킬이 보입니다."

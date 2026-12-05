@@ -5,6 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "2"
+  version: "0.3.0"
 ---
 
 # vibe-fix — 원인 먼저, 수정은 작게

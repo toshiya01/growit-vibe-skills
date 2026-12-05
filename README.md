@@ -52,7 +52,20 @@ cd growit-vibe-skills
 
 > 다른 기획·브레인스토밍 스킬이 이미 설치돼 있으면 AI가 그쪽을 고를 수 있습니다. 이럴 땐 `/vibe-start`처럼 이름으로 직접 부르세요.
 
-v0.1에서 업데이트할 때: 같은 명령으로 다시 설치하면 `vibe-start`로 합쳐진 `vibe-plan`은 자동으로 지워집니다.
+## 업데이트
+
+```bash
+cd growit-vibe-skills
+./install.sh update          # 최신 버전 받기 + 설치된 모든 도구에 다시 설치
+./install.sh --version       # 저장소 버전과 설치된 버전 비교
+```
+
+- 설치된 스킬 파일을 직접 고쳤다면, 덮어쓰기 전에 `~/.growit-vibe-backup/`에 자동 백업합니다.
+- 다른 스킬에 합쳐진 예전 스킬(예: v0.1의 `vibe-plan`)은 자동으로 지워집니다.
+- 프로젝트 설치는 그 프로젝트 폴더에서 `경로/install.sh update --project`.
+- 업데이트 후 도구를 다시 시작하세요.
+
+**스킬을 고치는 사람이라면** `./install.sh claude --link`로 복사 대신 링크를 거세요. 저장소 파일을 고치거나 `git pull`만 하면 바로 반영됩니다.
 
 ## 라이선스
 MIT

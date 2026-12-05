@@ -1,10 +1,11 @@
 ---
 name: vibe-check
-description: "다 됐다"고 말하기 전에 실제로 되는지 확인한다. "확인해줘", "점검", "다 됐어?", "제대로 되나", verify before calling it done, check the app works.
+description: 완료라고 말하기 전에 실제로 되는지 확인한다. "확인해줘", "점검", "다 됐어?", "제대로 되나", verify before calling it done, check the app works.
 license: MIT
 metadata:
   course: growit-vibe-coding
   week: "2"
+  version: "0.3.0"
 ---
 
 # vibe-check — 완료 전 확인
