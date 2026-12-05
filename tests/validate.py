@@ -18,6 +18,10 @@ for d in dirs:
         if not link.startswith("http") and not (d / link).exists(): errs.append(f"{d.name}: 없는 파일 링크 {link}")
     for ref in re.findall(r"`(vibe-[a-z]+)`", t):  # 다른 스킬 이름이 실제로 있는지
         if ref not in names: errs.append(f"{d.name}: 없는 스킬 {ref}")
+shared = {}  # 여러 스킬이 같은 이름의 참조 파일을 가지면 내용이 같아야 한다(설치 때 스킬끼리 파일을 공유할 수 없어 복사본을 둠)
+for f in root.glob("*/references/*.md"): shared.setdefault(f.name, []).append(f)
+for name, fs in shared.items():
+    if len({f.read_bytes() for f in fs}) > 1: errs.append(f"references/{name}: 복사본 내용이 다름 ({', '.join(f.parent.parent.name for f in fs)})")
 if total > 40_000: errs.append(f"전체 {total}B > 40KB")
 print("\n".join(errs) or f"ok: {len(dirs)}개, {total}B")
 sys.exit(1 if errs else 0)
