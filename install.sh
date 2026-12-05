@@ -112,9 +112,16 @@ show_version() {
   done
 }
 
+setup_update_check() {  # 새 버전 확인 스크립트를 도구와 상관없는 고정 위치에 연결 (vibe-start가 부른다)
+  local state="${GROWIT_VIBE_STATE:-$HOME/.growit-vibe}"
+  mkdir -p "$state"; ln -sf "$ROOT/bin/update-check" "$state/update-check"
+  # 링크 설치는 저장소를 직접 고치는 사람용이라 업데이트 알림을 끈다
+  if [ -n "$1" ]; then "$state/update-check" --off; fi
+}
+
 case "$CMD" in
-  claude|codex|antigravity|grok|hermes) install_one "$CMD" "$LINK" ;;
-  all) for t in $TOOLS; do install_one "$t" "$LINK"; done ;;
+  claude|codex|antigravity|grok|hermes) install_one "$CMD" "$LINK"; setup_update_check "$LINK" ;;
+  all) for t in $TOOLS; do install_one "$t" "$LINK"; done; setup_update_check "$LINK" ;;
   --version|version) show_version; exit 0 ;;
   update)
     if [ -d "$ROOT/.git" ]; then
@@ -128,7 +135,8 @@ case "$CMD" in
     [ -n "$list" ] || { echo "설치된 곳이 없습니다. 먼저 ./install.sh <도구> 로 설치하세요."; exit 1; }
     while IFS='|' read -r d names; do
       install_one "${names%%/*}" "$([ -L "$d/vibe-start" ] && echo 1)"  # 링크였으면 링크로 유지
-    done <<< "$list" ;;
+    done <<< "$list"
+    setup_update_check "" ;;
   *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 echo "완료(v$VERSION). 사용 중인 도구를 새로 시작하면 스킬이 보입니다."

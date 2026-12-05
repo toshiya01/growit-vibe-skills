@@ -58,6 +58,10 @@ cd growit-vibe-skills
 
 ## 업데이트
 
+**자동으로 알려 줍니다.** `vibe-start`가 시작될 때 새 버전이 있는지 확인하고(6시간에 한 번, 1초 이내), 있으면 "지금 업데이트 / 하루 뒤에 / 앞으로 자동으로" 중에 고르게 합니다. 인터넷이 안 되면 조용히 넘어갑니다.
+
+직접 하려면:
+
 ```bash
 cd growit-vibe-skills
 ./install.sh update          # 최신 버전 받기 + 설치된 모든 도구에 다시 설치
@@ -68,8 +72,9 @@ cd growit-vibe-skills
 - 다른 스킬에 합쳐진 예전 스킬(예: v0.1의 `vibe-plan`)은 자동으로 지워집니다.
 - 프로젝트 설치는 그 프로젝트 폴더에서 `경로/install.sh update --project`.
 - 업데이트 후 도구를 다시 시작하세요.
+- 알림 설정: `~/.growit-vibe/update-check --auto`(앞으로 자동) · `--off`(알림 끄기) · `--on`(다시 켜기)
 
-**스킬을 고치는 사람이라면** `./install.sh claude --link`로 복사 대신 링크를 거세요. 저장소 파일을 고치거나 `git pull`만 하면 바로 반영됩니다.
+**스킬을 고치는 사람이라면** `./install.sh claude --link`로 복사 대신 링크를 거세요. 저장소 파일을 고치거나 `git pull`만 하면 바로 반영됩니다. 링크 설치는 업데이트 알림이 자동으로 꺼집니다.
 
 ## 라이선스
 MIT
