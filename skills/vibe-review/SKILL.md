@@ -1,11 +1,11 @@
 ---
 name: vibe-review
-description: 바뀐 코드를 쉬운 말로 설명하고 비밀키·권한·결제 위험을 점검한다. "리뷰", "뭐가 바뀌었어", "안전해?", "공개해도 돼?", review changes, security check before sharing.
+description: 바뀐 코드를 쉬운 말로 설명하고 비밀키·권한·결제 위험을 점검한다. "리뷰", "뭐가 바뀌었어", "안전해?", "공개해도 돼?", "점검해줘", "보안 점검", review changes, security check before sharing.
 license: MIT
 metadata:
   course: growit-vibe-coding
   week: "3"
-  version: "0.3.0"
+  version: "0.3.1"
 ---
 
 # vibe-review — 변경 설명과 위험 점검
