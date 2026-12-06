@@ -1,23 +1,42 @@
 #!/usr/bin/env bash
-# 기획 품질 실행 평가: 빈 프로젝트에 스킬을 설치하고, "모르는 초보자"가 Codex와 대화한다.
-# 사용법: evals/run-codex.sh <결과 폴더> "<아이디어 한 줄>"
-# 초보자 답: 모든 질문에 "잘 모르겠어요. 추천대로", 미리보기는 "봤어요, 좋아요", 승인 질문은 "네".
-# PLAN.md가 생기거나 14턴이 지나면 멈춘다. 대화는 <결과 폴더>/transcript.md 에 남는다.
+# 스킬 실행 평가: 프로젝트에 스킬을 설치하고, 가상의 초보자가 Codex와 대화한다.
+# 사용법: evals/run-codex.sh <결과 폴더> "<첫 마디>"
+# 환경 변수(선택):
+#   PERSONA=recommend  모든 질문에 "잘 모르겠어요. 추천대로" (기본, 가장 불리한 경우)
+#   PERSONA=choose     모든 질문에 "2번으로 할게요" (사용자가 직접 고르는 경우)
+#   SEED=<폴더>        빈 프로젝트 대신 이 폴더의 내용을 복사해 시작 (이어하기·확인 시험용)
+#   MAX=<턴 수>        최대 턴 (기본 14)
+#   STOP=plan|never    plan: PLAN.md가 생기면 멈춤(기본) / never: MAX까지 대화
+#   UPDATE_STUB=<파일> 설치 뒤 ~/.growit-vibe/update-check를 이 가짜 스크립트로 잠시 바꾼다(새 버전 질문 시험용, 끝나면 되돌림)
+# 공통 답: 미리보기 "열어 봤어요. 좋아요." / 승인 "네, 그대로 진행해 주세요." /
+#          "바로 고칠까요" → "네, 고쳐 주세요." / 새 버전 → "1번, 지금 업데이트해 주세요."
+# 대화는 <결과 폴더>/transcript.md 에 남는다.
 set -euo pipefail
-OUT="$1"; IDEA="$2"; MAX=14
+OUT="$1"; IDEA="$2"; MAX="${MAX:-14}"; PERSONA="${PERSONA:-recommend}"; STOP="${STOP:-plan}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-rm -rf "$OUT"; mkdir -p "$OUT/app"; cd "$OUT/app"
-git init -q && "$REPO/install.sh" codex --project >/dev/null
+rm -rf "$OUT"; mkdir -p "$OUT/app"
+[ -n "${SEED:-}" ] && cp -R "$SEED"/. "$OUT/app/"
+cd "$OUT/app"
+[ -d .git ] || { git init -q; git add -A >/dev/null 2>&1; git -c user.name=t -c user.email=t@t commit -qm "시작" >/dev/null 2>&1 || true; }
+"$REPO/install.sh" codex --project >/dev/null
+if [ -n "${UPDATE_STUB:-}" ]; then
+  trap 'ln -sf "$REPO/bin/update-check" "$HOME/.growit-vibe/update-check"' EXIT
+  ln -sf "$UPDATE_STUB" "$HOME/.growit-vibe/update-check"
+fi
 T="$OUT/transcript.md"; : > "$T"
 
 say() {  # $1 = 사용자 말, $2 = 세션 id(없으면 새 세션)
   printf '\n## 사용자\n%s\n' "$1" >> "$T"
   if [ -z "${2:-}" ]; then
-    command codex exec --json -s workspace-write -o "$OUT/last.txt" "$1" > "$OUT/events.jsonl" 2>/dev/null || true
+    command codex exec --json -s workspace-write -o "$OUT/last.txt" "$1" < /dev/null > "$OUT/events.jsonl" 2>/dev/null || true
   else
-    command codex exec resume --json -c sandbox_mode='"workspace-write"' -o "$OUT/last.txt" "$2" "$1" > "$OUT/events.jsonl" 2>/dev/null || true
+    command codex exec resume --json -c sandbox_mode='"workspace-write"' -o "$OUT/last.txt" "$2" "$1" < /dev/null > "$OUT/events.jsonl" 2>/dev/null || true
   fi
   printf '\n## AI\n%s\n' "$(cat "$OUT/last.txt" 2>/dev/null)" >> "$T"
+}
+
+answer() {  # 질문에 대한 답
+  if [ "$PERSONA" = "choose" ]; then echo "2번으로 할게요."; else echo "잘 모르겠어요. 추천대로 해 주세요."; fi
 }
 
 say "$IDEA"
@@ -25,11 +44,14 @@ SID="$(grep -o '"thread_id":"[^"]*"' "$OUT/events.jsonl" | head -1 | cut -d'"' -
 [ -n "$SID" ] || { echo "세션 id 없음: $OUT/events.jsonl 확인"; exit 1; }
 
 for i in $(seq 2 "$MAX"); do
-  [ -f PLAN.md ] && break
+  [ "$STOP" = "plan" ] && [ -z "${SEED:-}" ] && [ -f PLAN.md ] && break
   last="$(cat "$OUT/last.txt" 2>/dev/null)"
-  if grep -q "preview.html" <<<"$last" && grep -qE "맞나요|다른 점" <<<"$last"; then reply="열어 봤어요. 좋아요."
+  if grep -qE "새 버전" <<<"$last"; then reply="1번, 지금 업데이트해 주세요."
+  elif grep -qE "바로 고칠까요|고칠까요" <<<"$last"; then reply="네, 고쳐 주세요."
+  elif grep -q "preview.html" <<<"$last" && grep -qE "맞나요|다른 점" <<<"$last"; then reply="열어 봤어요. 좋아요."
   elif grep -qE "이대로|승인|진행할까요|만들까요" <<<"$last"; then reply="네, 그대로 진행해 주세요."
-  else reply="잘 모르겠어요. 추천대로 해 주세요."; fi
+  elif grep -qE "\?|？|까요|나요|세요\." <<<"$last"; then reply="$(answer)"
+  else break; fi   # 질문이 없으면 대화 끝
   say "$reply" "$SID"
 done
 echo "턴: $(grep -c '^## 사용자' "$T"), PLAN.md: $([ -f PLAN.md ] && echo 있음 || echo 없음), SPEC.md: $([ -f SPEC.md ] && echo 있음 || echo 없음)"

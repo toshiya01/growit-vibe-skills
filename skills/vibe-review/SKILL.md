@@ -5,7 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "3"
-  version: "0.3.3"
+  version: "0.3.4"
 ---
 
 # vibe-review — 변경 설명과 위험 점검

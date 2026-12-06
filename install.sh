@@ -114,7 +114,7 @@ show_version() {
 
 setup_update_check() {  # 새 버전 확인 스크립트를 도구와 상관없는 고정 위치에 연결 (vibe-start가 부른다)
   local state="${GROWIT_VIBE_STATE:-$HOME/.growit-vibe}"
-  mkdir -p "$state"; ln -sf "$ROOT/bin/update-check" "$state/update-check"
+  mkdir -p "$state"; ln -sf "$ROOT/bin/update-check" "$state/update-check.$$" && mv -f "$state/update-check.$$" "$state/update-check"  # 동시에 여러 번 설치해도 안전하게
   # 링크 설치는 저장소를 직접 고치는 사람용이라 업데이트 알림을 끈다
   if [ -n "$1" ]; then "$state/update-check" --off; fi
 }

@@ -1,14 +1,16 @@
 ---
 name: vibe-build
-description: 기능을 한 번에 하나씩 구현하고 실행해 확인한 뒤 저장(커밋)한다. "만들어줘", "구현", "추가해줘", "다음 작업", "1번 작업 해줘", build, implement, add a feature, next task.
+description: 기획(PLAN.md)이 있는 프로젝트에서 기능을 한 번에 하나씩 구현하고 실행해 확인한 뒤 저장(커밋)한다. 기획 없는 새 앱 아이디어는 vibe-start가 먼저다. "만들어줘", "구현", "추가해줘", "다음 작업", "1번 작업 해줘", build, implement, add a feature, next task.
 license: MIT
 metadata:
   course: growit-vibe-coding
   week: "1"
-  version: "0.3.3"
+  version: "0.3.4"
 ---
 
 # vibe-build — 한 번에 하나씩
+
+> **먼저 확인**: 프로젝트에 `PLAN.md`가 없고 새 앱·페이지·서비스를 통째로 만들어 달라는 요청이면("만들어줘"라고 해도) **코드를 한 줄도 쓰지 말고** `vibe-start`를 따른다. 첫 답은 "먼저 몇 가지만 여쭤볼게요"와 질문 하나다. 이미 있는 앱의 작은 수정은 그대로 한다.
 
 ## 순서
 1. **고를 작업 하나**: `PLAN.md`의 다음 미완료 작업, 또는 사용자가 말한 기능 하나. 요청에 기능이 여러 개면 첫 번째만 하고 나머지는 `PLAN.md` 작업 목록 끝에 추가한다.
