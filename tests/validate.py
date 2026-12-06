@@ -27,6 +27,8 @@ shared = {}  # 여러 스킬이 같은 이름의 참조 파일을 가지면 내�
 for f in root.glob("*/references/*.md"): shared.setdefault(f.name, []).append(f)
 for name, fs in shared.items():
     if len({f.read_bytes() for f in fs}) > 1: errs.append(f"references/{name}: 복사본 내용이 다름 ({', '.join(f.parent.parent.name for f in fs)})")
+cl = root.parent / "CHANGELOG.md"  # 쉬운 말 변경 기록에 지금 버전이 있어야 업데이트 안내에 나온다
+if not cl.exists() or f"## v{version} " not in cl.read_text(encoding="utf-8"): errs.append(f"CHANGELOG.md에 v{version} 항목 없음")
 if total > 40_000: errs.append(f"전체 {total}B > 40KB")
 print("\n".join(errs) or f"ok: v{version}, {len(dirs)}개, {total}B")
 sys.exit(1 if errs else 0)

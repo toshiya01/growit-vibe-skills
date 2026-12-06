@@ -90,6 +90,20 @@ install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
   echo "- $tool: $d 에 v$VERSION $(ls -d "$SRC"/*/ | wc -l | tr -d ' ')개 $([ -n "$link" ] && echo 링크 || echo 설치)"
 }
 
+crowd_check() {  # $1 = 도구. 스킬이 너무 많이 깔려 있으면 알린다(도구가 스킬 설명을 빼 버려 말만으로는 잘 안 불림)
+  local n=0 d
+  case "$1" in
+    claude) set -- "$HOME/.claude/skills" ;;
+    codex) set -- "$HOME/.agents/skills" "${CODEX_HOME:-$HOME/.codex}/skills" ;;
+    *) return 0 ;;
+  esac
+  for d in "$@"; do [ -d "$d" ] && n=$((n + $(find -L "$d" -maxdepth 3 -name SKILL.md 2>/dev/null | wc -l))); done
+  if [ "$n" -gt 60 ]; then
+    echo "  ! 스킬이 ${n}개 깔려 있어요. 많으면 AI가 스킬 설명을 못 보고 엉뚱한 스킬을 고를 수 있어요."
+    echo "    이럴 땐 /vibe-start 처럼 이름으로 부르거나, 안 쓰는 스킬을 정리하세요."
+  fi
+}
+
 installed_dirs() {  # 설치된 폴더마다 한 줄: "<폴더>|<도구들>" (codex/antigravity/grok은 프로젝트 폴더를 같이 씀)
   local t d seen="" names
   for t in $TOOLS; do
@@ -120,8 +134,8 @@ setup_update_check() {  # 새 버전 확인 스크립트를 도구와 상관없�
 }
 
 case "$CMD" in
-  claude|codex|antigravity|grok|hermes) install_one "$CMD" "$LINK"; setup_update_check "$LINK" ;;
-  all) for t in $TOOLS; do install_one "$t" "$LINK"; done; setup_update_check "$LINK" ;;
+  claude|codex|antigravity|grok|hermes) install_one "$CMD" "$LINK"; setup_update_check "$LINK"; [ "$SCOPE" = "--project" ] || crowd_check "$CMD" ;;
+  all) for t in $TOOLS; do install_one "$t" "$LINK"; [ "$SCOPE" = "--project" ] || crowd_check "$t"; done; setup_update_check "$LINK" ;;
   --version|version) show_version; exit 0 ;;
   update)
     if [ -d "$ROOT/.git" ]; then

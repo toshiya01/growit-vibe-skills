@@ -5,7 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "1"
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # vibe-start — 기획부터 작업 목록까지

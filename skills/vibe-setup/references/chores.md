@@ -13,6 +13,7 @@
 - **로그인**: `gh`가 있으면 `gh auth login --web` → 화면의 코드를 브라우저에 대신 입력 → 🙋 로그인·[Authorize]. `gh`가 없으면 브라우저로 github.com에 들어가 🙋 로그인(계정이 없으면 🙋 가입·이메일 인증).
 - **저장소 만들기**: 이름은 프로젝트 폴더 이름. **기본은 비공개**로 만들고, 공개는 사용자가 원할 때만(먼저 묻기).
 - **올리기**: `.gitignore`에 `.env`·`node_modules`가 있는지 확인 → 커밋 → `git push`. 올린 주소를 알려 준다.
+- **막혔을 때 안내 예**: ① "github.com/new 를 열어 주세요" ② "Repository name 칸에 `our-bookshelf`를 넣어 주세요" ③ "Private을 고르고, README 추가는 체크하지 말고 [Create repository]를 눌러 주세요" — 한 번에 하나씩. 다 되면 연결과 올리기는 AI가 한다.
 
 ## ③ 서비스 가입·프로젝트 만들기
 - **Cloudflare**: `npx wrangler login` → 열린 브라우저에서 🙋 로그인·[Allow]. 그다음 저장 공간(`wrangler d1 create <이름>`)·배포 프로젝트를 CLI로 만들고, 받은 ID를 설정 파일(`wrangler.toml`)에 넣는다.

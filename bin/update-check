@@ -38,7 +38,11 @@ do_update() {
   fi
   new="$(local_ver)"; rm -f "$CACHE" "$SNOOZE"
   echo "JUST_UPGRADED $old $new"
-  [ -n "$before" ] && git -C "$ROOT" log --format='- %s' "$before..HEAD" 2>/dev/null | head -10
+  if [ -f "$ROOT/CHANGELOG.md" ]; then  # 쉬운 말 변경 기록에서 이전 버전 이후 항목만
+    awk -v old="$old" '/^## v/{ if ($2=="v" old) exit; on=1; next } on && /^- /' "$ROOT/CHANGELOG.md" | head -10
+  elif [ -n "$before" ]; then
+    git -C "$ROOT" log --format='- %s' "$before..HEAD" 2>/dev/null | head -10
+  fi
 }
 
 case "${1:-}" in
