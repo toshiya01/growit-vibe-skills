@@ -5,7 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "3"
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 # vibe-ship — 배포와 배포 후 확인

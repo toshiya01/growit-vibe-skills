@@ -4,9 +4,9 @@
 
 ## ① 프로그램 설치
 - **확인**: `git --version`, `node -v`, `npm -v`. 이미 있으면 버전만 알린다.
-- **Git (macOS)**: `git`을 실행하면 뜨는 "개발자 도구 설치" 창 → 🙋 [설치] 누르기. 끝나면 다시 `git --version`.
+- **Git**: macOS는 `git`을 실행하면 뜨는 "개발자 도구 설치" 창 → 🙋 [설치]. Windows는 `winget install Git.Git` → 🙋 관리자 확인. 끝나면 새 터미널에서 `git --version`.
 - **Node.js**: 패키지 관리자가 있으면 그것으로(macOS `brew install node`, Windows `winget install OpenJS.NodeJS.LTS`). 없으면 브라우저로 nodejs.org의 LTS 설치 파일을 받아 열어 준다 → 🙋 관리자 비밀번호.
-- **Growit 스킬**: 지금 쓰는 도구(Claude Code면 `claude`, Codex면 `codex` …)를 알아낸다. `~/growit-vibe-skills`에 내려받고(이미 있으면 `./install.sh update`) `./install.sh <도구>` 실행 → 설치된 `vibe-*` 폴더 확인 → "도구를 껐다 켜 주세요". 내려받기가 권한 문제로 실패하면 멈추고 알린다(다른 경로를 찾아 몰래 설치하지 않는다).
+- **Growit 스킬**: 지금 쓰는 도구(Claude Code면 `claude`, Codex면 `codex` …)를 알아낸다. `~/growit-vibe-skills`에 내려받고(이미 있으면 `./install.sh update`) `./install.sh <도구>`(Windows는 `powershell -ExecutionPolicy Bypass -File install.ps1 <도구>`) 실행 → 설치된 `vibe-*` 폴더 확인 → "도구를 껐다 켜 주세요". 내려받기가 권한 문제로 실패하면 멈추고 알린다(다른 경로를 찾아 몰래 설치하지 않는다).
 
 ## ② GitHub에 올리기
 - **확인**: `gh auth status`, `git remote -v`. 이미 연결된 저장소가 있으면 그대로 쓴다.

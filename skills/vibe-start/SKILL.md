@@ -5,7 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "1"
-  version: "0.4.1"
+  version: "0.5.0"
 ---
 
 # vibe-start — 기획부터 작업 목록까지
@@ -15,7 +15,7 @@ metadata:
 > **가장 중요한 규칙**: 사용자가 "만들어줘"라고 해도 새 앱이면 **첫 답은 질문 하나**다. 사용자가 "1번 작업 해줘"라고 하기 전에는 앱 코드·패키지 설치·서비스 설정을 하지 않는다. 혼자 판단해 끝까지 만들어 버리는 것이 이 스킬의 가장 큰 실패다.
 
 ## 시작 전: 새 버전 확인 (조용히, 1초)
-`~/.growit-vibe/update-check`가 있으면 실행한다(없거나 실패하면 그냥 넘어간다). 출력에 따라:
+`~/.growit-vibe/update-check`가 있으면 실행한다. Windows는 `powershell -ExecutionPolicy Bypass -File ~/.growit-vibe/update-check.ps1`(옵션은 같다). 없거나 실패하면 그냥 넘어간다. 출력에 따라:
 - 아무것도 없음 → 아무 말 없이 다음 단계로.
 - `UPGRADE_AVAILABLE <지금> <새 버전>` → 한 번만 묻는다: "Growit 스킬 새 버전(v{새 버전})이 있어요." ① 지금 업데이트 (추천, 1분 이내) ② 하루 뒤에 다시 묻기 ③ 앞으로는 묻지 말고 자동으로
   - ① → `~/.growit-vibe/update-check --update` / ② → `--snooze` / ③ → `--auto` 후 `--update`

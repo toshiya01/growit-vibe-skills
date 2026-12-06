@@ -31,6 +31,14 @@ cd growit-vibe-skills
 ./install.sh claude        # Codex를 쓰면 claude 대신 codex
 ```
 
+**Windows라면** 시작 메뉴에서 **PowerShell**을 열고 마지막 줄만 바꿔요.
+```powershell
+git clone https://github.com/toshiya01/growit-vibe-skills.git
+cd growit-vibe-skills
+powershell -ExecutionPolicy Bypass -File install.ps1 claude
+```
+`git`이 없다고 나오면 방법 A(AI에게 부탁하기)를 쓰세요. Git 설치까지 해 줘요.
+
 설치가 끝나면 **AI 도구를 껐다가 다시 켜세요.**
 
 ### 1단계부터. 만들기

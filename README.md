@@ -61,9 +61,9 @@ Claude Code · Codex · Antigravity · Grok Build · Hermes에서 같은 파일�
 
 <details><summary>🤖 AI가 읽는 설치 순서</summary>
 
-1. `git --version`으로 Git을 확인하고, 없으면 설치한다(macOS는 개발자 도구 설치 창 → 사용자가 [설치]). Node.js는 앱 만들기에 필요하니 없으면 공식 LTS를 설치한다(관리자 비밀번호는 사용자).
+1. `git --version`으로 Git을 확인하고, 없으면 설치한다(macOS는 개발자 도구 설치 창 → 사용자가 [설치], Windows는 `winget install Git.Git`). Node.js는 앱 만들기에 필요하니 없으면 공식 LTS를 설치한다(관리자 비밀번호는 사용자).
 2. `~/growit-vibe-skills`에 내려받는다. 이미 있으면 그 폴더에서 `./install.sh update`.
-3. 지금 쓰는 도구 이름으로 `./install.sh <claude|codex|antigravity|grok|hermes>`를 실행한다.
+3. 지금 쓰는 도구 이름으로 `./install.sh <claude|codex|antigravity|grok|hermes>`를 실행한다. Windows는 `powershell -ExecutionPolicy Bypass -File install.ps1 <도구>`.
 4. 설치된 `vibe-*` 폴더를 확인하고, "도구를 껐다 켜 주세요"라고 알린다.
 5. 내려받기가 권한 문제로 실패하면 멈추고 사용자에게 알린다. 다른 경로에서 몰래 복사하지 않는다. 사용자 홈 폴더 밖에는 쓰지 않는다.
 </details>
@@ -76,7 +76,15 @@ cd growit-vibe-skills
 ./install.sh claude        # 또는 codex / antigravity / grok / hermes / all
 ```
 
-프로젝트 하나에만 넣으려면 그 프로젝트 폴더에서 `경로/install.sh claude --project`.
+**Windows** (PowerShell을 열고):
+
+```powershell
+git clone https://github.com/toshiya01/growit-vibe-skills.git
+cd growit-vibe-skills
+powershell -ExecutionPolicy Bypass -File install.ps1 claude   # 또는 codex / antigravity / hermes / all
+```
+
+프로젝트 하나에만 넣으려면 그 프로젝트 폴더에서 `경로/install.sh claude --project`(Windows는 `… install.ps1 claude -Project`).
 
 | 도구 | 전역 설치 위치 | 프로젝트 설치 위치 |
 |---|---|---|
@@ -107,13 +115,15 @@ cd growit-vibe-skills
 ./install.sh --version       # 저장소 버전과 설치된 버전 비교
 ```
 
+Windows는 `powershell -ExecutionPolicy Bypass -File install.ps1 update` / `… install.ps1 version`.
+
 - 설치된 스킬 파일을 직접 고쳤다면, 덮어쓰기 전에 `~/.growit-vibe-backup/`에 자동 백업합니다.
 - 다른 스킬에 합쳐진 예전 스킬(예: v0.1의 `vibe-plan`)은 자동으로 지워집니다.
 - 프로젝트 설치는 그 프로젝트 폴더에서 `경로/install.sh update --project`.
 - 업데이트 후 도구를 다시 시작하세요.
 - 알림 설정: `~/.growit-vibe/update-check --auto`(앞으로 자동) · `--off`(알림 끄기) · `--on`(다시 켜기)
 
-**스킬을 고치는 사람이라면** `./install.sh claude --link`로 복사 대신 링크를 거세요. 저장소 파일을 고치거나 `git pull`만 하면 바로 반영됩니다. 링크 설치는 업데이트 알림이 자동으로 꺼집니다.
+**스킬을 고치는 사람이라면**(맥·리눅스) `./install.sh claude --link`로 복사 대신 링크를 거세요. 저장소 파일을 고치거나 `git pull`만 하면 바로 반영됩니다. 링크 설치는 업데이트 알림이 자동으로 꺼집니다.
 
 ## 라이선스
 MIT
