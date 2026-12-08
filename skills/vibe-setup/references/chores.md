@@ -6,6 +6,8 @@
 - **확인**: `git --version`, `node -v`, `npm -v`. 이미 있으면 버전만 알린다.
 - **Git**: macOS는 `git`을 실행하면 뜨는 "개발자 도구 설치" 창 → 🙋 [설치]. Windows는 `winget install Git.Git` → 🙋 관리자 확인. 끝나면 새 터미널에서 `git --version`.
 - **Node.js**: 패키지 관리자가 있으면 그것으로(macOS `brew install node`, Windows `winget install OpenJS.NodeJS.LTS`). 없으면 브라우저로 nodejs.org의 LTS 설치 파일을 받아 열어 준다 → 🙋 관리자 비밀번호.
+- **Git 이름·이메일**: `git config user.name`이 비어 있으면 커밋이 안 된다. 저장 기록에 남길 이름과 이메일을 🙋 한 번 묻고 설정한다(GitHub에 올릴 거면 GitHub 계정 이메일).
+- **Growit 스킬 업데이트**("업데이트해줘", "새 버전 있어?"): `~/.growit-vibe/update-check --force`(Windows: `powershell -ExecutionPolicy Bypass -File ~/.growit-vibe/update-check.ps1 --force`)를 실행하고 출력 끝의 "[AI 안내]"대로 한다. `UP_TO_DATE`면 "이미 최신(v…)이에요"라고 알린다.
 - **Growit 스킬**: 지금 쓰는 도구(Claude Code면 `claude`, Codex면 `codex` …)를 알아낸다. `~/growit-vibe-skills`에 내려받고(이미 있으면 `./install.sh update`) `./install.sh <도구>`(Windows는 `powershell -ExecutionPolicy Bypass -File install.ps1 <도구>`) 실행 → 설치된 `vibe-*` 폴더 확인 → "도구를 껐다 켜 주세요". 내려받기가 권한 문제로 실패하면 멈추고 알린다(다른 경로를 찾아 몰래 설치하지 않는다).
 
 ## ② GitHub에 올리기
@@ -16,8 +18,9 @@
 - **막혔을 때 안내 예**: ① "github.com/new 를 열어 주세요" ② "Repository name 칸에 `our-bookshelf`를 넣어 주세요" ③ "Private을 고르고, README 추가는 체크하지 말고 [Create repository]를 눌러 주세요" — 한 번에 하나씩. 다 되면 연결과 올리기는 AI가 한다.
 
 ## ③ 서비스 가입·프로젝트 만들기
+- **Vercel**(기본 배포처): `npx vercel login` → 열린 브라우저에서 🙋 로그인. 그다음 `vercel link`(프로젝트 만들기·연결), `vercel env add <이름>`(환경 변수), `vercel --prod`(배포).
 - **Cloudflare**: `npx wrangler login` → 열린 브라우저에서 🙋 로그인·[Allow]. 그다음 저장 공간(`wrangler d1 create <이름>`)·배포 프로젝트를 CLI로 만들고, 받은 ID를 설정 파일(`wrangler.toml`)에 넣는다.
-- **Supabase**: MCP나 CLI가 있으면 그것으로, 없으면 대시보드에서 [New project]. 지역은 사용자와 가까운 곳(한국이면 Seoul). DB 비밀번호는 AI가 만들어 바로 `.env`에 넣고 채팅에 보이지 않는다.
+- **Supabase**(기본 DB): MCP나 CLI가 있으면 그것으로, 없으면 대시보드에서 [New project]. 무료는 프로젝트 2개까지라 이미 2개면 어느 것을 쓸지 🙋 묻는다(지우지 않는다). 테이블을 만들면 RLS를 켠다. 지역은 사용자와 가까운 곳(한국이면 Seoul). DB 비밀번호는 AI가 만들어 바로 `.env`에 넣고 채팅에 보이지 않는다.
 - **그 밖의 서비스**: 공식 CLI → 공식 MCP → 대시보드 화면 조작 순서. 무료 플랜 확인은 SKILL.md의 "무료 확인"대로.
 
 ## ④ 키 받아 연결

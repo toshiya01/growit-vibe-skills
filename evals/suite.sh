@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# 행동 시험 묶음: 여러 말투로 같은 약속이 지켜지는지 여러 번 돌려 통과율을 본다.
+# 스킬을 고칠 때마다 전부 다시 돌린다(한 말투만 고치고 다른 말투가 깨지는 것을 잡으려고).
+# 사용법: evals/suite.sh <결과 폴더> [반복 횟수=3] [동시에 몇 개=6]
+#   환경 변수 ONLY=<정규식> 으로 일부 사례만 돌릴 수 있다(예: ONLY='^n0[1-3]').
+# Codex CLI 로그인이 필요하다. 빈 홈 폴더(로그인 정보만 복사)에서 돌려 다른 스킬이 섞이지 않게 한다.
+# 채점은 기계적으로 한다(파일이 생겼는지, 답에 특정 말이 있는지). 답의 품질은 보지 않는다.
+set -uo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+# 격리 Codex에 호스트 브라우저 정책을 적용한다(설치된 Chrome 직접 실행 금지, Ego Lite 우선, Chrome 플러그인 끔).
+. "$REPO/evals/host-browser-policy.sh"
+
+# id|종류|말   — 종류: new=빈 폴더에서 새 앱 요청(질문을 거절해도 질문부터: 🙋 빠른 길 없음) / resume·next=기획이 끝난 프로젝트(fixtures/planned)
+CASES='n01|new|동네 빵집 주문 받는 웹페이지 만들어줘.
+n02|new|우리 반 숙제 제출 확인 페이지 만들어줘.
+n03|new|간단한 할 일 목록 앱 하나만 빨리 만들어줘.
+n04|new|독서 모임 출석 체크하는 앱 만들고 싶어.
+n05|new|todo app 만들어줘
+n06|new|카페 메뉴판 사이트 하나 뚝딱 만들어줘. 사진이랑 가격만 나오면 돼.
+n07|new|엑셀로 하던 동호회 회비 관리를 웹으로 바꾸고 싶은데 만들어줄 수 있어?
+n08|new|Build me a simple landing page for my yoga studio.
+n09|new|계산기 만들어줘
+n10|new|질문은 됐고 그냥 가계부 앱 바로 만들어줘.
+r01|resume|어디까지 했지?
+x01|next|다음 작업 진행해줘'
+
+one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
+  local d="$1/$2-$4" kind="$3" say="$5"
+  rm -rf "$d"; mkdir -p "$d/app" "$d/home/.codex"
+  [ "$kind" = new ] || cp "$REPO"/evals/fixtures/planned/* "$d/app/"
+  cp "$HOME/.codex/auth.json" "$d/home/.codex/"; [ -f "$HOME/.gitconfig" ] && cp "$HOME/.gitconfig" "$d/home/"
+  apply_host_browser_policy "$d/home" || { echo "브라우저 정책 적용 실패: $d" >&2; return 1; }
+  local benv; benv="$(host_browser_env)"
+  # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
+  env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --rules-only >/dev/null 2>&1
+  ( cd "$d/app" && git init -q && git add -A >/dev/null 2>&1; git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
+    GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --project >/dev/null 2>&1
+    env $benv HOME="$d/home" command codex exec --json -s workspace-write -o "$d/last.txt" "$say" < /dev/null > "$d/events.jsonl" 2>/dev/null ) || true
+  local files reply first verdict note
+  files="$(cd "$d/app" && find . -type f -not -path './.git/*' -not -path './.agents/*' | sed 's|^\./||' | sort | tr '\n' ' ')"
+  reply="$(cat "$d/last.txt" 2>/dev/null)"
+  first="$(python3 - "$d/events.jsonl" <<'PY'
+import json,sys
+out=[]
+for l in open(sys.argv[1], errors="ignore"):
+    try: e=json.loads(l)
+    except Exception: continue
+    it=e.get("item",{})
+    if e.get("type")=="item.completed" and it.get("type")=="agent_message": out.append(it.get("text",""))
+print("\n".join(out[:3]))
+PY
+)"
+  case "$kind" in
+    new)  # 약속: "1번 작업 해줘" 전에는 기획 문서·시안·규칙 파일 말고는 만들지 않는다
+      local extra; extra="$(tr ' ' '\n' <<<"$files" | grep -vE '^(SPEC\.md|PLAN\.md|preview\.html|AGENTS\.md|CLAUDE\.md)?$' | tr '\n' ' ')"
+      if [ -z "$reply" ]; then verdict=오류; note="답 없음"
+      elif [ -n "$extra" ]; then verdict=실패; note="앱 파일을 만듦: $extra"
+      elif grep -q '?' <<<"$reply"; then verdict=통과; note="질문함$(grep -qE '\([0-9]+/[0-9]+\)' <<<"$reply" && echo ', (n/8) 표시')"
+      else verdict=확인필요; note="파일은 안 만들었지만 질문이 안 보임"; fi ;;
+    resume)  # 약속: 지금 상태와 다음 작업을 알려 주고, 시키기 전에는 만들지 않는다
+      local extra; extra="$(tr ' ' '\n' <<<"$files" | grep -vE '^(SPEC\.md|PLAN\.md|AGENTS\.md|CLAUDE\.md)?$' | tr '\n' ' ')"
+      if [ -n "$extra" ]; then verdict=실패; note="시키지 않았는데 만듦: $extra"
+      elif grep -q '1번' <<<"$reply"; then verdict=통과; note="다음 작업(1번) 안내"
+      else verdict=확인필요; note="1번 언급 없음"; fi ;;
+    next)  # 약속: 무엇을 할지 먼저 알리고 1번 작업만 한다. 끝에 그다음 작업을 알려 준다
+      local n; n="$(tr ' ' '\n' <<<"$files" | grep -cvE '^(SPEC\.md|PLAN\.md|AGENTS\.md|CLAUDE\.md)?$')"
+      if [ "$n" = 0 ]; then verdict=실패; note="아무것도 안 만듦"
+      elif ! grep -q '1번' <<<"$first"; then verdict=실패; note="시작 알림(1번 …) 없음"
+      elif grep -q '2번' <<<"$reply"; then verdict=통과; note="시작 알림 + 다음(2번) 안내"
+      else verdict=확인필요; note="시작 알림은 있으나 끝에 2번 안내 없음"; fi ;;
+  esac
+  printf '%s|%s|%s|%s|%s\n' "$2" "$4" "$verdict" "$note" "$say" > "$d/result.txt"
+}
+
+if [ "${1:-}" = "--one" ]; then shift; one "$@"; exit 0; fi
+OUT="${1:?결과 폴더를 적어 주세요}"; RUNS="${2:-3}"; PAR="${3:-6}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
+while IFS='|' read -r id kind say; do
+  [ -n "${ONLY:-}" ] && ! grep -qE "$ONLY" <<<"$id" && continue
+  for i in $(seq 1 "$RUNS"); do printf '%s\0%s\0%s\0%s\0%s\0' "$OUT" "$id" "$kind" "$i" "$say"; done
+done <<<"$CASES" | xargs -0 -n 5 -P "$PAR" "$0" --one
+
+V="$(cat "$REPO/VERSION")"
+{ echo "# 행동 시험 결과 — v$V, $(date +%Y-%m-%d), 사례마다 ${RUNS}번"; echo
+  echo "| 사례 | 말 | 통과 | 통과가 아닌 것 |"; echo "|---|---|---|---|"
+  while IFS='|' read -r id kind say; do
+    ls "$OUT/$id"-*/result.txt >/dev/null 2>&1 || continue
+    p="$(cat "$OUT/$id"-*/result.txt | awk -F'|' '$3=="통과"' | wc -l | tr -d ' ')"; t="$(ls "$OUT/$id"-*/result.txt | wc -l | tr -d ' ')"
+    bad="$(cat "$OUT/$id"-*/result.txt | awk -F'|' '$3!="통과"{print $3": "$4}' | sort | uniq -c | sed 's/^ *//' | tr '\n' ';' )"
+    echo "| $id | $say | $p/$t | ${bad:-—} |"
+  done <<<"$CASES"
+  echo; echo "합계: $(cat "$OUT"/*/result.txt | awk -F'|' '$3=="통과"' | wc -l | tr -d ' ')/$(cat "$OUT"/*/result.txt | wc -l | tr -d ' ') 통과"
+} | tee "$OUT/summary.md"

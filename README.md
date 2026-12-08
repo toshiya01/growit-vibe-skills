@@ -2,7 +2,7 @@
 
 비개발자도 AI 코딩 도구로 **실제로 돌아가는 프로덕트**를 만들 수 있게 돕는 스킬 7개.
 설치·가입·키 발급·GitHub 올리기처럼 **귀찮은 일은 AI가 브라우저를 직접 조작해 대신** 하고, 나는 로그인만 합니다.
-Claude Code · Codex · Antigravity · Grok Build · Hermes에서 같은 파일로 작동합니다([Agent Skills 표준](https://agentskills.io)).
+Claude Code · Codex · Antigravity · Grok Build · Hermes에 같은 파일로 설치됩니다([Agent Skills 표준](https://agentskills.io)). 도구별로 실제 확인한 정도는 [evals/results.md](evals/results.md)에 적습니다(지금은 Codex에서 가장 많이 확인했고, 나머지는 확인 중입니다).
 
 [superpowers](https://github.com/obra/superpowers)의 좋은 습관(코드 전에 생각하기, 완료 전 확인, 원인부터 찾는 디버깅)은 살리고, 모든 작업에 긴 절차를 강제하는 부분은 뺐습니다. 스킬은 필요할 때만 불러지고, 작은 일은 바로 처리합니다.
 
@@ -86,6 +86,8 @@ powershell -ExecutionPolicy Bypass -File install.ps1 claude   # 또는 codex / a
 
 프로젝트 하나에만 넣으려면 그 프로젝트 폴더에서 `경로/install.sh claude --project`(Windows는 `… install.ps1 claude -Project`).
 
+**설치하면 AI 규칙 파일도 몇 줄 바뀝니다.** 전역 설치 때 Claude Code는 `~/.claude/CLAUDE.md`, Codex는 `~/.codex/AGENTS.md` 끝에 "새 앱은 질문부터" 규칙을 넣습니다("질문 말고 바로 만들어줘"라고 해도 질문부터 하게 하려는 것). 원래 내용은 그대로 두고, 처음 고칠 때 `~/.growit-vibe-backup/`에 원본을 백업합니다. 넣고 싶지 않거나 빼려면 `./install.sh <도구> --no-rules`(Windows는 `-NoRules`), 다시 넣으려면 `--rules`. 프로젝트 설치와 Antigravity·Grok·Hermes는 규칙 파일을 건드리지 않습니다.
+
 | 도구 | 전역 설치 위치 | 프로젝트 설치 위치 |
 |---|---|---|
 | Claude Code | `~/.claude/skills/` | `.claude/skills/` |
@@ -105,9 +107,9 @@ powershell -ExecutionPolicy Bypass -File install.ps1 claude   # 또는 codex / a
 
 무엇이 바뀌었는지는 👉 [CHANGELOG.md](CHANGELOG.md) (쉬운 말 변경 기록)
 
-**자동으로 알려 줍니다.** `vibe-start`가 시작될 때 새 버전이 있는지 확인하고(6시간에 한 번, 1초 이내), 있으면 "지금 업데이트 / 하루 뒤에 / 앞으로 자동으로" 중에 고르게 합니다. 인터넷이 안 되면 조용히 넘어갑니다.
+**자동으로 알려 줍니다.** 기획·만들기·확인 스킬(`vibe-start`·`vibe-build`·`vibe-check`)이 시작될 때 새 버전이 있는지 확인하고(6시간에 한 번, 1초 이내), 있으면 "지금 업데이트 / 하루 뒤에 / 앞으로 자동으로" 중에 고르게 합니다. 인터넷이 안 되면 조용히 넘어갑니다.
 
-직접 하려면:
+바로 확인하려면 AI에게 **"새 버전 있어?"** 또는 **"업데이트해줘"** 라고 하세요. 직접 하려면:
 
 ```bash
 cd growit-vibe-skills
@@ -124,6 +126,17 @@ Windows는 `powershell -ExecutionPolicy Bypass -File install.ps1 update` / `… 
 - 알림 설정: `~/.growit-vibe/update-check --auto`(앞으로 자동) · `--off`(알림 끄기) · `--on`(다시 켜기)
 
 **스킬을 고치는 사람이라면**(맥·리눅스) `./install.sh claude --link`로 복사 대신 링크를 거세요. 저장소 파일을 고치거나 `git pull`만 하면 바로 반영됩니다. 링크 설치는 업데이트 알림이 자동으로 꺼집니다.
+
+## 시험 (스킬을 고치는 사람용)
+
+| 무엇 | 실행 | 언제 |
+|---|---|---|
+| 스킬 형식·분량 | `python3 tests/validate.py` | 올릴 때마다 자동 |
+| 설치·업데이트 (맥·리눅스) | `tests/install-smoke.sh` | 올릴 때마다 자동 |
+| 설치·업데이트 (Windows) | `powershell -ExecutionPolicy Bypass -File tests\install-smoke.ps1` | 올릴 때마다 자동 |
+| 행동(여러 말투 × 여러 번) | `evals/suite.sh <결과 폴더>` | 스킬 문서를 고칠 때마다 손으로 (Codex 로그인 필요) |
+
+행동 시험은 한 말투만 고치고 다른 말투가 깨지는 것을 잡으려는 것이라, 고친 사례만 돌리지 말고 **전부** 다시 돌립니다. 결과는 [evals/planning-rubric.md](evals/planning-rubric.md)에 적습니다.
 
 ## 라이선스
 MIT

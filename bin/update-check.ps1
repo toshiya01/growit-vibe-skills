@@ -1,8 +1,9 @@
 ﻿# Growit Vibe Skills 새 버전 확인 (Windows PowerShell). 맥·리눅스의 bin/update-check와 같은 동작.
-# vibe-start가 시작할 때 부른다(설치 시 ~/.growit-vibe/update-check.ps1 로 연결됨).
-#   update-check.ps1           출력: UPGRADE_AVAILABLE <지금> <새 버전> / JUST_UPGRADED <이전> <지금> / (없음)
+# 스킬이 시작할 때 부른다(설치 시 ~/.growit-vibe/update-check.ps1 로 연결됨).
+#   update-check.ps1           출력: UPGRADE_AVAILABLE <지금> <새 버전> / JUST_UPGRADED <이전> <지금> / (없음). 출력 끝에 "[AI 안내]" 줄이 붙는다
+#   update-check.ps1 --force   기다리는 시간 없이 지금 확인(최신이면 UP_TO_DATE <지금>)
 #   update-check.ps1 --update  지금 업데이트 / --snooze 24시간 뒤 / --auto 앞으로 자동 / --off·--on 확인 끄기·켜기
-$Opt = ""; if ($args.Count -gt 0) { $Opt = "$($args[0])" }  # param을 쓰면 "--off"를 PowerShell 옵션으로 착각한다
+$Force = $false; $Opt = ""; if ($args.Count -gt 0) { $Opt = "$($args[0])" }  # param을 쓰면 "--off"를 PowerShell 옵션으로 착각한다
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $Root = Split-Path $PSScriptRoot -Parent
 $State = $env:GROWIT_VIBE_STATE; if (-not $State) { $State = Join-Path $HOME ".growit-vibe" }
@@ -30,6 +31,11 @@ function Get-RemoteVer {
   if ($LASTEXITCODE -ne 0) { return $null }
   return "$v".Trim()
 }
+# AI가 읽는 안내. 어느 스킬에서 불러도 같은 방식으로 처리하게 출력에 함께 싣는다.
+$Me = 'powershell -ExecutionPolicy Bypass -File ~/.growit-vibe/update-check.ps1'
+function Hint-Ask([string]$v) { "[AI 안내] 사용자에게 한 번만 묻는다: `"Growit 스킬 새 버전(v$v)이 있어요.`" ① 지금 업데이트 (추천, 1분 이내) → $Me --update 실행 ② 하루 뒤에 다시 묻기 → --snooze 실행 ③ 앞으로는 묻지 말고 자동으로 → --auto 실행 뒤 --update 실행. 답을 처리한 뒤 사용자가 원래 하려던 일로 바로 이어간다." }
+function Hint-Done([string]$a, [string]$b) { "[AI 안내] `"v$a → v${b}으로 업데이트했어요`"와 위 바뀐 내용 3줄 이내를 쉬운 말로 알리고 `"새 버전은 도구를 다시 시작하면 적용돼요`"를 덧붙인 뒤, 사용자가 원래 하려던 일로 바로 이어간다." }
+function Hint-Fail { "[AI 안내] `"업데이트에 실패했어요. 지금 버전으로 계속할게요`"라고 알리고 원래 하려던 일을 진행한다." }
 function Test-Newer([string]$a, [string]$b) { try { return ([version]$b) -gt ([version]$a) } catch { return $false } }
 
 function Invoke-Update {  # 결과 줄을 출력하고 $script:Rc에 성공(0)/실패(1)를 남긴다
@@ -38,7 +44,7 @@ function Invoke-Update {  # 결과 줄을 출력하고 $script:Rc에 성공(0)/�
   $log = Join-Path $State "last-update.log"
   $ps = (Get-Process -Id $PID).Path  # 지금 쓰는 PowerShell 그대로
   & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Root "install.ps1") update *> $log
-  if ($LASTEXITCODE -ne 0) { "UPDATE_FAILED $old"; Get-Content $log -Tail 3; $script:Rc = 1; return }
+  if ($LASTEXITCODE -ne 0) { "UPDATE_FAILED $old"; Get-Content $log -Tail 3; Hint-Fail; $script:Rc = 1; return }
   $new = Get-LocalVer
   Remove-Item -Force -ErrorAction SilentlyContinue $Cache, $Snooze
   "JUST_UPGRADED $old $new"
@@ -50,6 +56,7 @@ function Invoke-Update {  # 결과 줄을 출력하고 $script:Rc에 성공(0)/�
       if ($on -and $l -like "- *" -and $n -lt 10) { $l; $n++ }
     }
   }
+  Hint-Done $old $new
 }
 
 switch ($Opt) {
@@ -58,7 +65,7 @@ switch ($Opt) {
   "--auto" { Set-Conf "auto_update" "true"; exit 0 }
   "--off" { Set-Conf "update_check" "off"; exit 0 }
   "--on" { Set-Conf "update_check" "on"; Remove-Item -Force -ErrorAction SilentlyContinue $Cache; exit 0 }
-  "--force" { Remove-Item -Force -ErrorAction SilentlyContinue $Cache, $Snooze }
+  "--force" { Remove-Item -Force -ErrorAction SilentlyContinue $Cache, $Snooze; $Force = $true }
   "" { }
   default { Get-Content $PSCommandPath -TotalCount 4 | ForEach-Object { $_ -replace '^# ?', '' }; exit 1 }
 }
@@ -78,11 +85,12 @@ if (-not $Remote) {
   Set-Content $Cache "$(Now) $Local $Remote"
 }
 
-if (-not (Test-Newer $Local $Remote)) { exit 0 }
+if (-not (Test-Newer $Local $Remote)) { if ($Force) { "UP_TO_DATE $Local" }; exit 0 }
 if ((Get-Conf "auto_update") -eq "true") { Invoke-Update; exit 0 }
 if (Test-Path $Snooze) {
   $s = (Get-Content $Snooze -Raw).Trim() -split ' '
   if ($s.Count -ge 2 -and $s[0] -eq $Remote -and ((Now) - [long]$s[1]) -lt 86400) { exit 0 }
 }
 "UPGRADE_AVAILABLE $Local $Remote"
+Hint-Ask $Remote
 exit 0

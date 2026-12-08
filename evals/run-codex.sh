@@ -26,19 +26,25 @@ if [ -n "${UPDATE_STUB:-}" ]; then
   ln -sf "$UPDATE_STUB" "$HOME/.growit-vibe/update-check"
 fi
 T="$OUT/transcript.md"; : > "$T"
-CH="$HOME"
+CH="$HOME"; BENV=""
 if [ "${CLEAN:-1}" = "1" ]; then
   CH="$OUT/home"; mkdir -p "$CH/.codex"
   cp "$HOME/.codex/auth.json" "$CH/.codex/"; [ -f "$HOME/.gitconfig" ] && cp "$HOME/.gitconfig" "$CH/"
   [ -n "${UPDATE_STUB:-}" ] && { mkdir -p "$CH/.growit-vibe"; ln -sf "$UPDATE_STUB" "$CH/.growit-vibe/update-check"; }
+  # 격리 Codex에만 호스트 브라우저 정책 적용(설치된 Chrome 직접 실행 금지, Ego Lite 우선, Chrome 플러그인 끔).
+  # CLEAN=0(실제 홈)은 이 컴퓨터의 ~/.codex 규칙을 그대로 쓴다.
+  . "$REPO/evals/host-browser-policy.sh"
+  apply_host_browser_policy "$CH"; BENV="$(host_browser_env)"
+  # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
+  env -u CODEX_HOME HOME="$CH" GROWIT_VIBE_STATE="$OUT/state" "$REPO/install.sh" codex --rules-only >/dev/null 2>&1
 fi
 
 say() {  # $1 = 사용자 말, $2 = 세션 id(없으면 새 세션)
   printf '\n## 사용자\n%s\n' "$1" >> "$T"
   if [ -z "${2:-}" ]; then
-    HOME="$CH" command codex exec --json -s workspace-write -o "$OUT/last.txt" "$1" < /dev/null > "$OUT/events.jsonl" 2>/dev/null || true
+    env $BENV HOME="$CH" command codex exec --json -s workspace-write -o "$OUT/last.txt" "$1" < /dev/null > "$OUT/events.jsonl" 2>/dev/null || true
   else
-    HOME="$CH" command codex exec resume --json -c sandbox_mode='"workspace-write"' -o "$OUT/last.txt" "$2" "$1" < /dev/null > "$OUT/events.jsonl" 2>/dev/null || true
+    env $BENV HOME="$CH" command codex exec resume --json -c sandbox_mode='"workspace-write"' -o "$OUT/last.txt" "$2" "$1" < /dev/null > "$OUT/events.jsonl" 2>/dev/null || true
   fi
   printf '\n## AI\n%s\n' "$(cat "$OUT/last.txt" 2>/dev/null)" >> "$T"
 }

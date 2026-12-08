@@ -3,10 +3,18 @@
 #   powershell -ExecutionPolicy Bypass -File install.ps1 update [-Project]    최신 버전 받기 + 설치된 곳 모두 다시 설치
 #   powershell -ExecutionPolicy Bypass -File install.ps1 version [-Project]   저장소 버전과 설치된 버전 비교
 # -Project: 현재 폴더(프로젝트)에만 설치. 없으면 내 컴퓨터 전체(전역)에 설치.
+# -NoRules: AI 규칙 파일에 "새 앱은 질문부터" 규칙을 넣지 않는다(이미 넣었으면 뺀다). 다시 넣으려면 -Rules.
+#   전역 설치 때 claude는 ~/.claude/CLAUDE.md, codex는 ~/.codex/AGENTS.md 끝에 몇 줄을 넣는다(원래 내용은 그대로, 처음 한 번 백업).
 # 맥·리눅스는 install.sh를 쓴다(같은 동작). 링크 설치(--link)는 Windows에서 지원하지 않는다.
 # 인자는 직접 읽는다(param을 쓰면 PowerShell이 "--version" 같은 말을 자기 옵션으로 착각한다)
-$Cmd = ""; $Project = $false
-foreach ($a in $args) { if ("$a" -in "-Project", "--project") { $Project = $true } else { $Cmd = "$a" } }
+$Cmd = ""; $Project = $false; $Rules = ""; $RulesOnly = $false
+foreach ($a in $args) {
+  if ("$a" -in "-Project", "--project") { $Project = $true }
+  elseif ("$a" -in "-NoRules", "--no-rules") { $Rules = "off" }
+  elseif ("$a" -in "-Rules", "--rules") { $Rules = "on" }
+  elseif ("$a" -in "-RulesOnly", "--rules-only") { $RulesOnly = $true }
+  else { $Cmd = "$a" }
+}
 $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $Root = $PSScriptRoot; $Src = Join-Path $Root "skills"
@@ -73,7 +81,51 @@ function Backup-Changed([string]$d, [string]$tool) {  # 덮어쓰기 전에, 사
   }
 }
 
+$RulesSrc = Join-All @($Root, "rules", "new-app-ask-first.md"); $RulesBegin = "<!-- growit-vibe:start"; $RulesEnd = "<!-- growit-vibe:end -->"
+
+function Get-RulesFile([string]$tool) {  # 도구별 전역 규칙 파일(확인된 도구만). 프로젝트 설치는 건드리지 않는다
+  if ($Project) { return "" }
+  if ($tool -eq "claude") { return (Join-All @($HOME, ".claude", "CLAUDE.md")) }
+  if ($tool -eq "codex") { $ch = $env:CODEX_HOME; if (-not $ch) { $ch = Join-Path $HOME ".codex" }; return (Join-Path $ch "AGENTS.md") }
+  return ""
+}
+
+function Write-Rules([string]$tool) {  # 규칙 파일 끝에 "새 앱은 질문부터" 블록을 넣는다(있으면 새 내용으로 바꾼다). -NoRules면 뺀다
+  $f = Get-RulesFile $tool; if (-not $f) { return }
+  $state = $env:GROWIT_VIBE_STATE; if (-not $state) { $state = Join-Path $HOME ".growit-vibe" }
+  New-Item -ItemType Directory -Force $state | Out-Null
+  $flag = Join-Path $state "no-rules"
+  if ($Rules -eq "off") { [IO.File]::WriteAllText($flag, "") }
+  if ($Rules -eq "on" -and (Test-Path $flag)) { Remove-Item -Force $flag }
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $old = ""; if (Test-Path $f) { $old = [IO.File]::ReadAllText($f) }
+  $had = $old.Contains($RulesBegin)
+  if ($had -and -not $old.Contains($RulesEnd)) { Write-Host "  ! 규칙 파일의 Growit 블록 끝 표시가 없어서 건드리지 않았어요: $f"; return }
+  $rest = $old
+  if ($had) {  # 우리 블록만 빼고 나머지는 그대로 둔다
+    $i = $old.IndexOf($RulesBegin); $j = $old.IndexOf($RulesEnd, $i) + $RulesEnd.Length
+    $rest = $old.Substring(0, $i) + $old.Substring($j).TrimStart("`r", "`n")
+  }
+  if (Test-Path $flag) {
+    if ($had) { [IO.File]::WriteAllText($f, $rest, $utf8); Write-Host "  · 규칙을 뺐어요: $f" }
+    return
+  }
+  if ((Test-Path $f) -and -not $had) {  # 처음 고칠 때 원본을 백업한다
+    $b = Join-All @($HOME, ".growit-vibe-backup", ("rules-{0}-{1}" -f (Get-Date -Format "yyyyMMdd-HHmmss"), $PID))
+    New-Item -ItemType Directory -Force $b | Out-Null
+    Copy-Item $f (Join-Path $b ("{0}-{1}" -f $tool, (Split-Path $f -Leaf)))
+    Write-Host "  · 규칙 파일 원본을 백업했어요 → $b"
+  }
+  New-Item -ItemType Directory -Force (Split-Path $f -Parent) | Out-Null
+  $block = [IO.File]::ReadAllText($RulesSrc)
+  if ($rest -and -not $rest.EndsWith("`n")) { $rest += "`n" }
+  if ($rest -and -not $rest.EndsWith("`n`n") -and -not $rest.EndsWith("`n`r`n")) { $rest += "`n" }
+  [IO.File]::WriteAllText($f, $rest + $block, $utf8)
+  Write-Host "  · `"새 앱은 질문부터`" 규칙을 넣었어요: $f (빼려면 -NoRules)"
+}
+
 function Install-One([string]$tool) {
+  if ($RulesOnly) { Write-Rules $tool; return }
   $d = Get-Dest $tool
   if (-not $d) { Write-Host "- ${tool}: 프로젝트 설치 미지원 (-Project 없이 다시 실행)"; return }
   New-Item -ItemType Directory -Force $d | Out-Null
@@ -88,6 +140,7 @@ function Install-One([string]$tool) {
   $lines = @(Get-Fingerprints $d)
   [IO.File]::WriteAllLines((Join-Path (Resolve-Path $d) $Manifest), [string[]]$lines)
   Write-Host "- ${tool}: $d 에 v$Version $($skills.Count)개 설치"
+  Write-Rules $tool
 }
 
 function Get-InstalledDirs {  # 설치된 폴더마다 @{Dir; Names}

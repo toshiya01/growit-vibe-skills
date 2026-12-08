@@ -31,7 +31,7 @@ for name, fs in shared.items():
 cl = root.parent / "CHANGELOG.md"  # 쉬운 말 변경 기록에 지금 버전이 있어야 업데이트 안내에 나온다
 if not cl.exists() or f"## v{version} " not in cl.read_text(encoding="utf-8"): errs.append(f"CHANGELOG.md에 v{version} 항목 없음")
 # 분량: AI가 매번 읽는 것만 엄격하게 본다(참고 파일은 필요할 때만 읽음)
-if total > 48_000: errs.append(f"전체 {total}B > 48KB")
+if total > 56_000: errs.append(f"전체 {total}B > 56KB")  # 참고 파일 포함. 매번 읽히는 것은 아래 SKILL.md 상한이 막는다
 for d in dirs:
     n = len((d / "SKILL.md").read_bytes())
     if n > 8_000: errs.append(f"{d.name}: SKILL.md {n}B > 8KB (불릴 때마다 통째로 읽힘 — 드물게 쓰는 절차는 references/로)")

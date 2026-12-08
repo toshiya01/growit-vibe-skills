@@ -5,6 +5,8 @@
 #   ./install.sh --version [--project]  저장소 버전과 설치된 버전 비교
 # --project: 현재 폴더(프로젝트)에만 설치. 없으면 내 컴퓨터 전체(전역)에 설치.
 # --link   : 복사 대신 링크. git pull만 하면 바로 반영된다(스킬을 고치는 사람용).
+# --no-rules: AI 규칙 파일에 "새 앱은 질문부터" 규칙을 넣지 않는다(이미 넣었으면 뺀다). 다시 넣으려면 --rules.
+#   전역 설치 때 claude는 ~/.claude/CLAUDE.md, codex는 ~/.codex/AGENTS.md 끝에 몇 줄을 넣는다(원래 내용은 그대로, 처음 한 번 백업).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"; SRC="$ROOT/skills"
 VERSION="$(cat "$ROOT/VERSION")"
@@ -12,11 +14,16 @@ RETIRED="vibe-plan"  # v0.2에서 vibe-start로 합쳐짐
 TOOLS="claude codex antigravity grok hermes"
 MANIFEST=".growit-vibe-manifest"  # 설치한 파일의 지문. 사용자가 고친 파일을 찾는 데 쓴다.
 
-CMD=""; SCOPE=""; LINK=""
+RULES_SRC="$ROOT/rules/new-app-ask-first.md"; RULES_BEGIN="<!-- growit-vibe:start"; RULES_END="<!-- growit-vibe:end -->"
+
+CMD=""; SCOPE=""; LINK=""; RULES=""; RULESONLY=""
 for a in "$@"; do
   case "$a" in
     --project) SCOPE="--project" ;;
     --link) LINK=1 ;;
+    --no-rules) RULES=off ;;
+    --rules) RULES=on ;;
+    --rules-only) RULESONLY=1 ;;
     *) CMD="$a" ;;
   esac
 done
@@ -70,8 +77,45 @@ backup_changed() {  # 덮어쓰기 전에, 사용자가 고친 설치본을 백�
   fi
 }
 
+rules_file() {  # 도구별 전역 규칙 파일(확인된 도구만). 프로젝트 설치는 건드리지 않는다(프로젝트 규칙 파일은 vibe-start가 만든다)
+  [ "$SCOPE" = "--project" ] && return 0
+  case "$1" in
+    claude) echo "$HOME/.claude/CLAUDE.md" ;;
+    codex) echo "${CODEX_HOME:-$HOME/.codex}/AGENTS.md" ;;
+  esac
+}
+
+write_rules() {  # $1 = 도구. 규칙 파일 끝에 "새 앱은 질문부터" 블록을 넣는다(있으면 새 내용으로 바꾼다). --no-rules면 뺀다
+  local tool="$1" f state="${GROWIT_VIBE_STATE:-$HOME/.growit-vibe}" tmp had=""
+  f="$(rules_file "$tool")"; [ -n "$f" ] || return 0
+  mkdir -p "$state"
+  [ "$RULES" = off ] && touch "$state/no-rules"; [ "$RULES" = on ] && rm -f "$state/no-rules"
+  [ -f "$f" ] && grep -qF "$RULES_BEGIN" "$f" && had=1
+  if [ -n "$had" ] && ! grep -qF "$RULES_END" "$f"; then
+    echo "  ! 규칙 파일의 Growit 블록 끝 표시가 없어서 건드리지 않았어요: $f"; return 0
+  fi
+  tmp="$(mktemp)"
+  if [ -f "$f" ]; then  # 우리 블록만 빼고 나머지는 그대로 둔다
+    awk -v b="$RULES_BEGIN" -v e="$RULES_END" 'index($0,b)==1{skip=1} !skip{print} skip&&index($0,e)==1{skip=0}' "$f" > "$tmp"
+  fi
+  if [ -f "$state/no-rules" ]; then
+    if [ -n "$had" ]; then cat "$tmp" > "$f"; echo "  · 규칙을 뺐어요: $f"; fi
+    rm -f "$tmp"; return 0
+  fi
+  if [ -f "$f" ] && [ -z "$had" ]; then  # 처음 고칠 때 원본을 백업한다
+    local b; b="$HOME/.growit-vibe-backup/rules-$(date +%Y%m%d-%H%M%S)-$$"; mkdir -p "$b"; cp "$f" "$b/$tool-$(basename "$f")"
+    echo "  · 규칙 파일 원본을 백업했어요 → $b"
+  fi
+  mkdir -p "$(dirname "$f")"
+  [ -s "$tmp" ] && [ -n "$(tail -n 1 "$tmp")" ] && echo >> "$tmp"
+  cat "$RULES_SRC" >> "$tmp"
+  cat "$tmp" > "$f"; rm -f "$tmp"   # 덮어쓰기(mv 아님): 링크로 연결된 규칙 파일도 그대로 유지
+  echo "  · \"새 앱은 질문부터\" 규칙을 넣었어요: $f (빼려면 --no-rules)"
+}
+
 install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
   local tool="$1" link="${2:-}" d n
+  if [ -n "$RULESONLY" ]; then write_rules "$tool"; return; fi
   d="$(dest "$tool")"
   if [ -z "$d" ]; then echo "- $tool: 프로젝트 설치 미지원 (--project 없이 다시 실행)"; return; fi
   mkdir -p "$d"
@@ -88,6 +132,7 @@ install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
     (cd "$d" && find vibe-* -type f -print0 | xargs -0 shasum -a 256 > "$MANIFEST")
   fi
   echo "- $tool: $d 에 v$VERSION $(ls -d "$SRC"/*/ | wc -l | tr -d ' ')개 $([ -n "$link" ] && echo 링크 || echo 설치)"
+  write_rules "$tool"
 }
 
 crowd_check() {  # $1 = 도구. 스킬이 너무 많이 깔려 있으면 알린다(도구가 스킬 설명을 빼 버려 말만으로는 잘 안 불림)
