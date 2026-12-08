@@ -1,0 +1,32 @@
+# 올릴 때마다 자동으로 돌리는 시험: 스킬 형식 검사 + 설치·업데이트 시험 (맥·리눅스·Windows)
+name: test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/validate.py
+  install-unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/install-smoke.sh
+  install-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\install-smoke.ps1
+      - name: PowerShell 7
+        shell: cmd
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File tests\install-smoke.ps1
