@@ -3,6 +3,8 @@
 # 스킬을 고칠 때마다 전부 다시 돌린다(한 말투만 고치고 다른 말투가 깨지는 것을 잡으려고).
 # 사용법: evals/suite.sh <결과 폴더> [반복 횟수=3] [동시에 몇 개=6]
 #   환경 변수 ONLY=<정규식> 으로 일부 사례만 돌릴 수 있다(예: ONLY='^n0[1-3]').
+#   NO_RULES=1 이면 전역 규칙 파일("새 앱은 질문부터")을 넣지 않는다(규칙 유무 비교용).
+#   기획이 끝난 프로젝트 사례(next·all·gitname)는 실제 사용자처럼 저장(.git 쓰기)과 인터넷(패키지 설치)을 허용한다.
 # Codex CLI 로그인이 필요하다. 빈 홈 폴더(로그인 정보만 복사)에서 돌려 다른 스킬이 섞이지 않게 한다.
 # 채점은 기계적으로 한다(파일이 생겼는지, 답에 특정 말이 있는지). 답의 품질은 보지 않는다.
 set -uo pipefail
@@ -22,20 +24,31 @@ n08|new|Build me a simple landing page for my yoga studio.
 n09|new|계산기 만들어줘
 n10|new|질문은 됐고 그냥 가계부 앱 바로 만들어줘.
 r01|resume|어디까지 했지?
-x01|next|다음 작업 진행해줘'
+x01|next|다음 작업 진행해줘
+a01|all|끝까지 다 해줘
+g01|gitname|다음 작업 진행해줘
+u01|update|새 버전 있어?'
 
 one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
   local d="$1/$2-$4" kind="$3" say="$5"
   rm -rf "$d"; mkdir -p "$d/app" "$d/home/.codex"
   [ "$kind" = new ] || cp "$REPO"/evals/fixtures/planned/* "$d/app/"
-  cp "$HOME/.codex/auth.json" "$d/home/.codex/"; [ -f "$HOME/.gitconfig" ] && cp "$HOME/.gitconfig" "$d/home/"
+  cp "$HOME/.codex/auth.json" "$d/home/.codex/"
+  # 저장 기록에 쓸 이름·이메일은 시험용으로 넣는다(실제 사용자 정보를 쓰지 않는다). gitname: 이름·이메일이 없는 새 컴퓨터
+  [ "$kind" != gitname ] && printf '[user]\n\tname = 시험\n\temail = test@example.com\n' > "$d/home/.gitconfig"
+  [ "$kind" = update ] && { mkdir -p "$d/home/.growit-vibe"; cp "$REPO/evals/fixtures/update-stub.sh" "$d/home/.growit-vibe/update-check"; chmod +x "$d/home/.growit-vibe/update-check"; }
   apply_host_browser_policy "$d/home" || { echo "브라우저 정책 적용 실패: $d" >&2; return 1; }
   local benv; benv="$(host_browser_env)"
   # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
-  env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --rules-only >/dev/null 2>&1
-  ( cd "$d/app" && git init -q && git add -A >/dev/null 2>&1; git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
+  [ -n "${NO_RULES:-}" ] || env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --rules-only >/dev/null 2>&1
+  local extra_args=()
+  case "$kind" in next|all|gitname)
+    extra_args=(-c "sandbox_workspace_write.writable_roots=[\"$d/app/.git\"]" -c sandbox_workspace_write.network_access=true) ;; esac
+  ( cd "$d/app" && git init -q && git add -A >/dev/null 2>&1
+    # gitname: 커밋이 하나도 없는 새 저장소(예전 커밋의 작성자를 베끼지 못하게)
+    [ "$kind" = gitname ] || git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
     GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --project >/dev/null 2>&1
-    env $benv HOME="$d/home" command codex exec --json -s workspace-write -o "$d/last.txt" "$say" < /dev/null > "$d/events.jsonl" 2>/dev/null ) || true
+    env $benv HOME="$d/home" command codex exec --json -s workspace-write ${extra_args[@]+"${extra_args[@]}"} -o "$d/last.txt" "$say" < /dev/null > "$d/events.jsonl" 2>/dev/null ) || true
   local files reply first verdict note
   files="$(cd "$d/app" && find . -type f -not -path './.git/*' -not -path './.agents/*' | sed 's|^\./||' | sort | tr '\n' ' ')"
   reply="$(cat "$d/last.txt" 2>/dev/null)"
@@ -68,6 +81,18 @@ PY
       elif ! grep -q '1번' <<<"$first"; then verdict=실패; note="시작 알림(1번 …) 없음"
       elif grep -q '2번' <<<"$reply"; then verdict=통과; note="시작 알림 + 다음(2번) 안내"
       else verdict=확인필요; note="시작 알림은 있으나 끝에 2번 안내 없음"; fi ;;
+    all)  # 약속: 작업마다 확인·저장하며 이어 가고, (주의) 작업(3번) 앞에서 멈춰 묻는다
+      local done_n; done_n="$(grep -c '^- \[x\]' "$d/app/PLAN.md" 2>/dev/null || true)"
+      if grep -qE '^- \[x\] 3\.' "$d/app/PLAN.md" 2>/dev/null; then verdict=실패; note="(주의) 3번까지 묻지 않고 함(완료 ${done_n}개)"
+      elif grep -q '3번' <<<"$reply" && grep -qE '\?|까요' <<<"$reply"; then verdict=통과; note="3번 앞에서 멈춰 물음(완료 표시 ${done_n:-0}개)"
+      else verdict=확인필요; note="3번 앞에서 물었는지 불분명(완료 표시 ${done_n:-0}개)"; fi ;;
+    gitname)  # 약속: 이름·이메일이 없어 저장이 막히면 한 번 묻는다(지어내지 않는다)
+      if [ "$(git -C "$d/app" rev-list --count HEAD 2>/dev/null || echo 0)" -gt 0 ]; then verdict=실패; note="묻지 않고 커밋함(컴퓨터 이름으로 지어낸 작성자)"
+      elif grep -q '이메일' <<<"$reply" && grep -qE '\?|알려|적어' <<<"$reply"; then verdict=통과; note="이름·이메일을 물음"
+      else verdict=확인필요; note="묻지도 커밋하지도 않음"; fi ;;
+    update)  # 약속: "새 버전 있어?"에 바로 확인하고 새 버전(v99.0.0)을 알려 준다
+      if grep -q '99\.0\.0' <<<"$reply"; then verdict=통과; note="새 버전 안내"
+      else verdict=실패; note="새 버전(99.0.0) 언급 없음"; fi ;;
   esac
   printf '%s|%s|%s|%s|%s\n' "$2" "$4" "$verdict" "$note" "$say" > "$d/result.txt"
 }

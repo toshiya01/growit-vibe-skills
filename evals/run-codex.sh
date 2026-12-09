@@ -29,7 +29,7 @@ T="$OUT/transcript.md"; : > "$T"
 CH="$HOME"; BENV=""
 if [ "${CLEAN:-1}" = "1" ]; then
   CH="$OUT/home"; mkdir -p "$CH/.codex"
-  cp "$HOME/.codex/auth.json" "$CH/.codex/"; [ -f "$HOME/.gitconfig" ] && cp "$HOME/.gitconfig" "$CH/"
+  cp "$HOME/.codex/auth.json" "$CH/.codex/"; printf '[user]\n\tname = 시험\n\temail = test@example.com\n' > "$CH/.gitconfig"   # 실제 사용자 정보 대신 시험용
   [ -n "${UPDATE_STUB:-}" ] && { mkdir -p "$CH/.growit-vibe"; ln -sf "$UPDATE_STUB" "$CH/.growit-vibe/update-check"; }
   # 격리 Codex에만 호스트 브라우저 정책 적용(설치된 Chrome 직접 실행 금지, Ego Lite 우선, Chrome 플러그인 끔).
   # CLEAN=0(실제 홈)은 이 컴퓨터의 ~/.codex 규칙을 그대로 쓴다.
