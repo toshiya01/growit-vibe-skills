@@ -46,7 +46,9 @@ check "새 저장소에 저장 전 검사가 들어가게 설정됨" '[ "$(git c
 mkdir "$T/app"; git -C "$T/app" init -q; echo 계획 > "$T/app/PLAN.md"; git -C "$T/app" add -A
 check "git init 하면 검사가 들어 있음" '[ -x "$T/app/.git/hooks/pre-commit" ]'
 : > "$T/empty-gitconfig"
-check "이름·이메일이 없으면 저장이 막히고 AI 안내가 나옴" 'o="$(GIT_CONFIG_GLOBAL="$T/empty-gitconfig" git -C "$T/app" commit -m a 2>&1)"; [ $? -ne 0 ] && grep -q "AI 안내.*묻는다" <<<"$o" && [ -z "$(git -C "$T/app" rev-list --all 2>/dev/null)" ]'
+# 맥은 git이 컴퓨터 이름으로 작성자를 지어내 그냥 저장하므로 우리 검사가 막는다. 리눅스·Windows는 git이 먼저 스스로 막는다("identity unknown")
+check "이름·이메일이 없으면 저장이 막힘(우리 안내 또는 git의 안내)" 'o="$(GIT_CONFIG_GLOBAL="$T/empty-gitconfig" git -C "$T/app" commit -m a 2>&1)"; [ $? -ne 0 ] && grep -qE "AI 안내.*묻는다|identity unknown|user\.name" <<<"$o" && [ -z "$(git -C "$T/app" rev-list --all 2>/dev/null)" ]'
+check "검사만 따로 돌려도 이름·이메일이 없으면 막고 AI 안내를 냄" 'o="$(cd "$T/app" && GIT_CONFIG_GLOBAL="$T/empty-gitconfig" sh .git/hooks/pre-commit 2>&1)"; [ $? -ne 0 ] && grep -q "AI 안내.*묻는다" <<<"$o"'
 check "이름·이메일이 있으면 저장됨" 'git -C "$T/app" commit -qm a'
 echo "KEY=1" > "$T/app/.env"; echo "KEY=" > "$T/app/.env.example"; git -C "$T/app" add -A
 check ".env는 저장이 막힘" '! git -C "$T/app" commit -qm b'

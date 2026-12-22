@@ -77,7 +77,8 @@ git -C $App init -q; [IO.File]::WriteAllText((Join-Path $App "PLAN.md"), "plan`n
 Check "git init 하면 검사가 들어 있음" { Test-Path (Join-Path $App ".git/hooks/pre-commit") }
 $RealCfg = $env:GIT_CONFIG_GLOBAL; $EmptyCfg = Join-Path $T "empty-gitconfig"; [IO.File]::WriteAllText($EmptyCfg, "")
 $env:GIT_CONFIG_GLOBAL = $EmptyCfg; $g = GitTry @("-C", $App, "commit", "-m", "a"); $env:GIT_CONFIG_GLOBAL = $RealCfg
-Check "이름·이메일이 없으면 저장이 막히고 AI 안내가 나옴" { $g.Code -ne 0 -and $g.Out -match "--no-verify" }
+# 맥은 git이 작성자를 지어내 그냥 저장하므로 우리 검사가 막는다. 리눅스·Windows는 git이 먼저 스스로 막는다("identity unknown")
+Check "이름·이메일이 없으면 저장이 막힘(우리 안내 또는 git의 안내)" { $g.Code -ne 0 -and $g.Out -match "--no-verify|identity unknown|user\.name" }
 Check "이름·이메일이 있으면 저장됨" { (GitTry @("-C", $App, "commit", "-qm", "a")).Code -eq 0 }
 [IO.File]::WriteAllText((Join-Path $App ".env"), "KEY=1`n"); [IO.File]::WriteAllText((Join-Path $App ".env.example"), "KEY=`n"); git -C $App add -A
 Check ".env는 저장이 막힘" { (GitTry @("-C", $App, "commit", "-qm", "b")).Code -ne 0 }
