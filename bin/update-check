@@ -51,6 +51,18 @@ do_update() {
   hint_done "$old" "$new"
 }
 
+ensure_hook() {  # 지금 폴더가 PLAN.md 있는 git 프로젝트인데 "저장 전 검사"가 없으면 넣는다(예전에 만든 프로젝트용). 남의 훅은 건드리지 않는다
+  [ -f "$STATE/no-rules" ] && return 0
+  local top h
+  top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 0
+  [ -f "$top/PLAN.md" ] && [ -f "$ROOT/hooks/pre-commit" ] || return 0
+  [ -z "$(git config core.hooksPath 2>/dev/null)" ] || return 0
+  h="$(git rev-parse --git-path hooks/pre-commit 2>/dev/null)" || return 0
+  if [ ! -e "$h" ] || { grep -q 'growit-vibe pre-commit' "$h" && ! cmp -s "$ROOT/hooks/pre-commit" "$h"; }; then
+    mkdir -p "$(dirname "$h")" && cp "$ROOT/hooks/pre-commit" "$h" && chmod +x "$h"
+  fi
+}
+
 case "${1:-}" in
   --update) do_update; exit $? ;;
   --snooze) echo "$(cat "$CACHE" 2>/dev/null | awk '{print $3}') $(now)" > "$SNOOZE"; exit 0 ;;
@@ -62,6 +74,7 @@ case "${1:-}" in
   *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
 
+ensure_hook 2>/dev/null || true
 [ "$(conf update_check)" = "off" ] && exit 0
 LOCAL="$(local_ver)"; [ -n "$LOCAL" ] || exit 0
 

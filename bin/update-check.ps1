@@ -59,6 +59,23 @@ function Invoke-Update {  # 결과 줄을 출력하고 $script:Rc에 성공(0)/�
   Hint-Done $old $new
 }
 
+function Ensure-Hook {  # 지금 폴더가 PLAN.md 있는 git 프로젝트인데 "저장 전 검사"가 없으면 넣는다(예전에 만든 프로젝트용). 남의 훅은 건드리지 않는다
+  try {
+    if (Test-Path (Join-Path $State "no-rules")) { return }
+    $src = Join-Path (Join-Path $Root "hooks") "pre-commit"; if (-not (Test-Path $src)) { return }
+    $top = "$(git rev-parse --show-toplevel 2>$null)".Trim()
+    if ($LASTEXITCODE -ne 0 -or -not $top -or -not (Test-Path (Join-Path $top "PLAN.md"))) { return }
+    if ("$(git config core.hooksPath)".Trim()) { return }
+    $h = "$(git rev-parse --git-path hooks/pre-commit 2>$null)".Trim(); if (-not $h) { return }
+    if (-not [IO.Path]::IsPathRooted($h)) { $h = Join-Path (Get-Location).Path $h }
+    $new = [IO.File]::ReadAllText($src) -replace "`r`n", "`n"
+    if (Test-Path $h) { $old = [IO.File]::ReadAllText($h); if ($old -notmatch 'growit-vibe pre-commit' -or $old -eq $new) { return } }
+    New-Item -ItemType Directory -Force (Split-Path $h -Parent) | Out-Null
+    [IO.File]::WriteAllText($h, $new, (New-Object Text.UTF8Encoding $false))
+    if ($PSVersionTable.PSEdition -eq "Core" -and -not $IsWindows) { chmod +x $h }
+  } catch {}
+}
+
 switch ($Opt) {
   "--update" { Invoke-Update; exit $script:Rc }
   "--snooze" { $rv = ""; if (Test-Path $Cache) { $rv = ((Get-Content $Cache -Raw).Trim() -split ' ')[2] }; Set-Content $Snooze "$rv $(Now)"; exit 0 }
@@ -70,6 +87,7 @@ switch ($Opt) {
   default { Get-Content $PSCommandPath -TotalCount 4 | ForEach-Object { $_ -replace '^# ?', '' }; exit 1 }
 }
 
+Ensure-Hook
 if ((Get-Conf "update_check") -eq "off") { exit 0 }
 $Local = Get-LocalVer; if (-not $Local) { exit 0 }
 

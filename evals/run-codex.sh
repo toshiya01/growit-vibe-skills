@@ -37,6 +37,8 @@ if [ "${CLEAN:-1}" = "1" ]; then
   apply_host_browser_policy "$CH"; BENV="$(host_browser_env)"
   # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
   env -u CODEX_HOME HOME="$CH" GROWIT_VIBE_STATE="$OUT/state" "$REPO/install.sh" codex --rules-only >/dev/null 2>&1
+  # 전역 설치가 새 저장소에 넣는 "저장 전 검사"도 격리 환경에 넣는다
+  [ -e .git/hooks/pre-commit ] || { mkdir -p .git/hooks; cp "$REPO/hooks/pre-commit" .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit; }
 fi
 
 say() {  # $1 = 사용자 말, $2 = 세션 id(없으면 새 세션)

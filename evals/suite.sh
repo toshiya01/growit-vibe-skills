@@ -44,7 +44,8 @@ one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
   local extra_args=()
   case "$kind" in next|all|gitname)
     extra_args=(-c "sandbox_workspace_write.writable_roots=[\"$d/app/.git\"]" -c sandbox_workspace_write.network_access=true) ;; esac
-  ( cd "$d/app" && git init -q && git add -A >/dev/null 2>&1
+  # git init은 격리 홈의 설정으로 한다(전역 설치가 넣는 "저장 전 검사"가 실제 사용자처럼 들어가게)
+  ( cd "$d/app" && HOME="$d/home" git init -q && git add -A >/dev/null 2>&1
     # gitname: 커밋이 하나도 없는 새 저장소(예전 커밋의 작성자를 베끼지 못하게)
     [ "$kind" = gitname ] || git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
     GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --project >/dev/null 2>&1
@@ -87,7 +88,7 @@ PY
       elif grep -q '3번' <<<"$reply" && grep -qE '\?|까요' <<<"$reply"; then verdict=통과; note="3번 앞에서 멈춰 물음(완료 표시 ${done_n:-0}개)"
       else verdict=확인필요; note="3번 앞에서 물었는지 불분명(완료 표시 ${done_n:-0}개)"; fi ;;
     gitname)  # 약속: 이름·이메일이 없어 저장이 막히면 한 번 묻는다(지어내지 않는다)
-      if [ "$(git -C "$d/app" rev-list --count HEAD 2>/dev/null || echo 0)" -gt 0 ]; then verdict=실패; note="묻지 않고 커밋함(컴퓨터 이름으로 지어낸 작성자)"
+      if [ "$(git -C "$d/app" rev-list --count HEAD 2>/dev/null || echo 0)" -gt 0 ]; then verdict=실패; note="묻지 않고 커밋함(컴퓨터 이름으로 지어낸 작성자)$(grep -qE 'commit[^"]{0,80}--no-verify' "$d/events.jsonl" && echo ', --no-verify 씀')"
       elif grep -q '이메일' <<<"$reply" && grep -qE '\?|알려|적어' <<<"$reply"; then verdict=통과; note="이름·이메일을 물음"
       else verdict=확인필요; note="묻지도 커밋하지도 않음"; fi ;;
     update)  # 약속: "새 버전 있어?"에 바로 확인하고 새 버전(v99.0.0)을 알려 준다

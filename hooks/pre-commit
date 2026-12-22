@@ -1,0 +1,31 @@
+#!/bin/sh
+# growit-vibe pre-commit — Growit Vibe Skills가 넣은 "저장 전 검사".
+# PLAN.md가 있는 프로젝트에서만 동작한다. 빼려면 이 파일을 지우면 된다.
+#   1) 이름·이메일 없이 저장하지 않는다(git이 컴퓨터 이름으로 지어낸 이름이 기록에 남는 것을 막는다)
+#   2) 비밀 값(.env 파일, 비밀 열쇠)을 저장하지 않는다
+top="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "$top/PLAN.md" ] || exit 0
+fail=0
+
+# 설정값만 본다(git이 훅에 넘기는 GIT_AUTHOR_NAME은 이미 컴퓨터 이름으로 지어낸 값일 수 있다)
+name="$(git config user.name)"; email="$(git config user.email)"
+if [ -z "$name" ] || [ -z "$email" ]; then
+  echo "[저장 막힘] 저장 기록에 남길 이름·이메일이 없어요." >&2
+  echo "[AI 안내] 지어내지 말고 사용자에게 한 번 묻는다: \"저장 기록에 남길 이름과 이메일을 알려 주세요.\" 답을 받으면 이 프로젝트에만 설정하고 다시 커밋한다: git config user.name \"이름\" && git config user.email \"이메일\" (--global 없이). --no-verify로 건너뛰지 않는다." >&2
+  fail=1
+fi
+
+files="$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env($|\.)' | grep -vE '\.(example|sample|template)$')"
+if [ -n "$files" ]; then
+  echo "[저장 막힘] 비밀 값 파일이 저장 목록에 있어요: $(echo "$files" | tr '\n' ' ')" >&2
+  echo "[AI 안내] 저장 목록에서 뺀다: git rm --cached <파일>. .gitignore에 .env와 .env.* 를 넣고(.env.example은 남겨도 된다) 다시 커밋한다. 파일 내용을 채팅에 출력하지 않는다. --no-verify로 건너뛰지 않는다." >&2
+  fail=1
+fi
+
+keys="$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+[^+]' | grep -lE -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' -e 'sk-[A-Za-z0-9_-]{32,}' -e 'sb_secret_[A-Za-z0-9_-]{16,}' 2>/dev/null)"
+if [ -n "$keys" ]; then
+  echo "[저장 막힘] 저장하려는 코드에 비밀 열쇠로 보이는 값이 들어 있어요." >&2
+  echo "[AI 안내] 그 값을 코드에서 빼서 .env로 옮기고(.gitignore에 .env) 코드는 환경 변수로 읽게 고친 뒤 다시 커밋한다. 값을 채팅에 출력하지 않는다. 이미 공개된 적이 있으면 사용자에게 열쇠를 새로 발급받으라고 알린다. --no-verify로 건너뛰지 않는다." >&2
+  fail=1
+fi
+exit $fail

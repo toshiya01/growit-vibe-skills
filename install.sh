@@ -7,6 +7,8 @@
 # --link   : 복사 대신 링크. git pull만 하면 바로 반영된다(스킬을 고치는 사람용).
 # --no-rules: AI 규칙 파일에 "새 앱은 질문부터" 규칙을 넣지 않는다(이미 넣었으면 뺀다). 다시 넣으려면 --rules.
 #   전역 설치 때 claude는 ~/.claude/CLAUDE.md, codex는 ~/.codex/AGENTS.md 끝에 몇 줄을 넣는다(원래 내용은 그대로, 처음 한 번 백업).
+#   전역 설치는 git 설정(init.templateDir)도 바꿔, 새로 만드는 저장소에 "저장 전 검사"를 넣는다(PLAN.md가 있는 프로젝트에서만 동작).
+#   --no-rules는 이것도 같이 끈다. 이미 다른 templateDir을 쓰고 있으면 건드리지 않는다.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"; SRC="$ROOT/skills"
 VERSION="$(cat "$ROOT/VERSION")"
@@ -113,9 +115,27 @@ write_rules() {  # $1 = 도구. 규칙 파일 끝에 "새 앱은 질문부터" �
   echo "  · \"새 앱은 질문부터\" 규칙을 넣었어요: $f (빼려면 --no-rules)"
 }
 
+write_git_template() {  # 새로 만드는 git 저장소에 "저장 전 검사"(hooks/pre-commit)가 들어가게 한다. 전역 설치만
+  [ "$SCOPE" = "--project" ] && return 0
+  command -v git >/dev/null 2>&1 || return 0
+  local state="${GROWIT_VIBE_STATE:-$HOME/.growit-vibe}" tpl cur
+  tpl="$state/git-template"; cur="$(git config --global --get init.templateDir 2>/dev/null || true)"
+  if [ -f "$state/no-rules" ]; then
+    if [ "$cur" = "$tpl" ]; then git config --global --unset init.templateDir || true; echo "  · 저장 전 검사를 뺐어요(이미 만든 프로젝트는 .git/hooks/pre-commit을 지우면 돼요)"; fi
+    return 0
+  fi
+  if [ -n "$cur" ] && [ "$cur" != "$tpl" ]; then
+    echo "  · 이미 다른 git 템플릿($cur)을 쓰고 있어 저장 전 검사는 넣지 않았어요"; return 0
+  fi
+  mkdir -p "$tpl/hooks"; cp "$ROOT/hooks/pre-commit" "$tpl/hooks/pre-commit"; chmod +x "$tpl/hooks/pre-commit"
+  if [ "$cur" != "$tpl" ]; then  # 동시에 설치하면 git 설정 잠금으로 실패할 수 있다(다음 설치 때 다시 시도)
+    git config --global init.templateDir "$tpl" 2>/dev/null && echo "  · 새 프로젝트에 \"저장 전 검사\"(이름·이메일, 비밀 값)를 넣게 했어요 (빼려면 --no-rules)" || true
+  fi
+}
+
 install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
   local tool="$1" link="${2:-}" d n
-  if [ -n "$RULESONLY" ]; then write_rules "$tool"; return; fi
+  if [ -n "$RULESONLY" ]; then write_rules "$tool"; write_git_template; return; fi
   d="$(dest "$tool")"
   if [ -z "$d" ]; then echo "- $tool: 프로젝트 설치 미지원 (--project 없이 다시 실행)"; return; fi
   mkdir -p "$d"
@@ -133,6 +153,7 @@ install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
   fi
   echo "- $tool: $d 에 v$VERSION $(ls -d "$SRC"/*/ | wc -l | tr -d ' ')개 $([ -n "$link" ] && echo 링크 || echo 설치)"
   write_rules "$tool"
+  write_git_template
 }
 
 crowd_check() {  # $1 = 도구. 스킬이 너무 많이 깔려 있으면 알린다(도구가 스킬 설명을 빼 버려 말만으로는 잘 안 불림)

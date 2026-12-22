@@ -40,6 +40,34 @@ check "뺀 뒤에는 다시 설치해도 안 넣음" '! grep -q "growit-vibe" "$
 "$W/install.sh" claude --rules >/dev/null 2>&1
 check "--rules: 다시 넣음" '[ "$(grep -c "growit-vibe:start" "$HOME/.claude/CLAUDE.md")" = 1 ]'
 
+echo "저장 전 검사"
+TPL="$GROWIT_VIBE_STATE/git-template"
+check "새 저장소에 저장 전 검사가 들어가게 설정됨" '[ "$(git config --global init.templateDir)" = "$TPL" ] && [ -x "$TPL/hooks/pre-commit" ]'
+mkdir "$T/app"; git -C "$T/app" init -q; echo 계획 > "$T/app/PLAN.md"; git -C "$T/app" add -A
+check "git init 하면 검사가 들어 있음" '[ -x "$T/app/.git/hooks/pre-commit" ]'
+: > "$T/empty-gitconfig"
+check "이름·이메일이 없으면 저장이 막히고 AI 안내가 나옴" 'o="$(GIT_CONFIG_GLOBAL="$T/empty-gitconfig" git -C "$T/app" commit -m a 2>&1)"; [ $? -ne 0 ] && grep -q "AI 안내.*묻는다" <<<"$o" && [ -z "$(git -C "$T/app" rev-list --all 2>/dev/null)" ]'
+check "이름·이메일이 있으면 저장됨" 'git -C "$T/app" commit -qm a'
+echo "KEY=1" > "$T/app/.env"; echo "KEY=" > "$T/app/.env.example"; git -C "$T/app" add -A
+check ".env는 저장이 막힘" '! git -C "$T/app" commit -qm b'
+git -C "$T/app" rm -q --cached .env
+check ".env.example은 저장됨" 'git -C "$T/app" commit -qm b'
+FAKE="sk-$(printf 'x%.0s' $(seq 1 40))"  # 가짜 열쇠는 실행할 때 만든다(파일에 적으면 GitHub가 진짜로 보고 올리기를 막는다)
+echo "const k = \"$FAKE\"" > "$T/app/a.js"; git -C "$T/app" add -A
+check "코드에 든 비밀 열쇠는 저장이 막힘" '! git -C "$T/app" commit -qm c'
+mkdir "$T/other"; git -C "$T/other" init -q; echo "KEY=1" > "$T/other/.env"; git -C "$T/other" add -A
+check "PLAN.md 없는 다른 프로젝트는 막지 않음" 'git -C "$T/other" commit -qm a'
+mkdir "$T/old"; git -C "$T/old" init -q --template=; echo 계획 > "$T/old/PLAN.md"
+check "예전에 만든 프로젝트는 새 버전 확인 때 검사가 들어감" '(cd "$T/old" && "$GROWIT_VIBE_STATE/update-check" >/dev/null 2>&1; [ -x .git/hooks/pre-commit ])'
+mkdir "$T/mine"; git -C "$T/mine" init -q --template=; echo 계획 > "$T/mine/PLAN.md"; mkdir -p "$T/mine/.git/hooks"; echo "#!/bin/sh" > "$T/mine/.git/hooks/pre-commit"
+check "사용자가 직접 넣은 검사는 건드리지 않음" '(cd "$T/mine" && "$GROWIT_VIBE_STATE/update-check" >/dev/null 2>&1; [ "$(cat .git/hooks/pre-commit)" = "#!/bin/sh" ])'
+"$W/install.sh" claude --no-rules >/dev/null 2>&1
+check "--no-rules: git 설정도 원래대로" '[ -z "$(git config --global init.templateDir)" ]'
+git config --global init.templateDir "$T/my-template"; "$W/install.sh" claude --rules >/dev/null 2>&1
+check "이미 다른 git 템플릿을 쓰면 건드리지 않음" '[ "$(git config --global init.templateDir)" = "$T/my-template" ]'
+git config --global --unset init.templateDir; "$W/install.sh" claude >/dev/null 2>&1
+check "다시 설치하면 설정이 돌아옴" '[ "$(git config --global init.templateDir)" = "$TPL" ]'
+
 echo "다시 설치·백업"
 echo "내가 고침" >> "$HOME/.claude/skills/vibe-fix/SKILL.md"
 out="$("$W/install.sh" claude 2>&1)"

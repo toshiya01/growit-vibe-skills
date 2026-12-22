@@ -63,6 +63,47 @@ Check "뺀 뒤에는 다시 설치해도 안 넣음" { (Count-Rules $ClaudeMd) -
 Run $Inst @("claude", "-Rules") | Out-Null
 Check "-Rules: 다시 넣음" { (Count-Rules $ClaudeMd) -eq 1 }
 
+"저장 전 검사"
+function GitTry([string[]]$a) {  # git을 돌리고 끝 코드와 출력을 돌려준다(실패해도 시험이 멈추지 않게)
+  $ErrorActionPreference = "Continue"
+  $o = (& git @a 2>&1 | Out-String)
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $o }
+}
+$Tpl = (Join-Path $env:GROWIT_VIBE_STATE "git-template") -replace '\\', '/'
+Check "새 저장소에 저장 전 검사가 들어가게 설정됨" { ("$(git config --global init.templateDir)".Trim() -replace '\\', '/') -eq $Tpl -and (Test-Path (Join-Path $Tpl "hooks/pre-commit")) }
+Check "검사 파일의 줄 끝이 LF" { -not [IO.File]::ReadAllText((Join-Path $Tpl "hooks/pre-commit")).Contains("`r") }
+$App = Join-Path $T "app"; New-Item -ItemType Directory -Force $App | Out-Null
+git -C $App init -q; [IO.File]::WriteAllText((Join-Path $App "PLAN.md"), "plan`n"); git -C $App add -A
+Check "git init 하면 검사가 들어 있음" { Test-Path (Join-Path $App ".git/hooks/pre-commit") }
+$RealCfg = $env:GIT_CONFIG_GLOBAL; $EmptyCfg = Join-Path $T "empty-gitconfig"; [IO.File]::WriteAllText($EmptyCfg, "")
+$env:GIT_CONFIG_GLOBAL = $EmptyCfg; $g = GitTry @("-C", $App, "commit", "-m", "a"); $env:GIT_CONFIG_GLOBAL = $RealCfg
+Check "이름·이메일이 없으면 저장이 막히고 AI 안내가 나옴" { $g.Code -ne 0 -and $g.Out -match "--no-verify" }
+Check "이름·이메일이 있으면 저장됨" { (GitTry @("-C", $App, "commit", "-qm", "a")).Code -eq 0 }
+[IO.File]::WriteAllText((Join-Path $App ".env"), "KEY=1`n"); [IO.File]::WriteAllText((Join-Path $App ".env.example"), "KEY=`n"); git -C $App add -A
+Check ".env는 저장이 막힘" { (GitTry @("-C", $App, "commit", "-qm", "b")).Code -ne 0 }
+git -C $App rm -q --cached .env
+Check ".env.example은 저장됨" { (GitTry @("-C", $App, "commit", "-qm", "b")).Code -eq 0 }
+[IO.File]::WriteAllText((Join-Path $App "a.js"), ("const k = `"sk-" + ("x" * 40) + "`"`n")); git -C $App add a.js
+Check "코드에 든 비밀 열쇠는 저장이 막힘" { (GitTry @("-C", $App, "commit", "-qm", "c")).Code -ne 0 }
+$Other = Join-Path $T "other"; New-Item -ItemType Directory -Force $Other | Out-Null
+git -C $Other init -q; [IO.File]::WriteAllText((Join-Path $Other ".env"), "KEY=1`n"); git -C $Other add -A
+Check "PLAN.md 없는 다른 프로젝트는 막지 않음" { (GitTry @("-C", $Other, "commit", "-qm", "a")).Code -eq 0 }
+$OldP = Join-Path $T "oldproj"; New-Item -ItemType Directory -Force $OldP | Out-Null
+git -C $OldP init -q --template=; [IO.File]::WriteAllText((Join-Path $OldP "PLAN.md"), "plan`n")
+Push-Location $OldP; Run $UC @() | Out-Null; Pop-Location
+Check "예전에 만든 프로젝트는 새 버전 확인 때 검사가 들어감" { Test-Path (Join-Path $OldP ".git/hooks/pre-commit") }
+$Mine = Join-Path $T "mine"; New-Item -ItemType Directory -Force $Mine | Out-Null
+git -C $Mine init -q --template=; [IO.File]::WriteAllText((Join-Path $Mine "PLAN.md"), "plan`n")
+New-Item -ItemType Directory -Force (Join-Path $Mine ".git/hooks") | Out-Null; [IO.File]::WriteAllText((Join-Path $Mine ".git/hooks/pre-commit"), "#!/bin/sh`n")
+Push-Location $Mine; Run $UC @() | Out-Null; Pop-Location
+Check "사용자가 직접 넣은 검사는 건드리지 않음" { [IO.File]::ReadAllText((Join-Path $Mine ".git/hooks/pre-commit")) -eq "#!/bin/sh`n" }
+Run $Inst @("claude", "-NoRules") | Out-Null
+Check "-NoRules: git 설정도 원래대로" { -not "$(git config --global init.templateDir)".Trim() }
+git config --global init.templateDir "C:/my-template"; Run $Inst @("claude", "-Rules") | Out-Null
+Check "이미 다른 git 템플릿을 쓰면 건드리지 않음" { "$(git config --global init.templateDir)".Trim() -eq "C:/my-template" }
+git config --global --unset init.templateDir; Run $Inst @("claude") | Out-Null
+Check "다시 설치하면 설정이 돌아옴" { ("$(git config --global init.templateDir)".Trim() -replace '\\', '/') -eq $Tpl }
+
 "다시 설치·백업"
 Add-Content (Join-Path $FakeHome ".claude/skills/vibe-fix/SKILL.md") "내가 고침"
 Run $Inst @("claude") | Out-Null

@@ -5,6 +5,8 @@
 # -Project: 현재 폴더(프로젝트)에만 설치. 없으면 내 컴퓨터 전체(전역)에 설치.
 # -NoRules: AI 규칙 파일에 "새 앱은 질문부터" 규칙을 넣지 않는다(이미 넣었으면 뺀다). 다시 넣으려면 -Rules.
 #   전역 설치 때 claude는 ~/.claude/CLAUDE.md, codex는 ~/.codex/AGENTS.md 끝에 몇 줄을 넣는다(원래 내용은 그대로, 처음 한 번 백업).
+#   전역 설치는 git 설정(init.templateDir)도 바꿔, 새로 만드는 저장소에 "저장 전 검사"를 넣는다(PLAN.md가 있는 프로젝트에서만 동작).
+#   -NoRules는 이것도 같이 끈다. 이미 다른 templateDir을 쓰고 있으면 건드리지 않는다.
 # 맥·리눅스는 install.sh를 쓴다(같은 동작). 링크 설치(--link)는 Windows에서 지원하지 않는다.
 # 인자는 직접 읽는다(param을 쓰면 PowerShell이 "--version" 같은 말을 자기 옵션으로 착각한다)
 $Cmd = ""; $Project = $false; $Rules = ""; $RulesOnly = $false
@@ -124,8 +126,27 @@ function Write-Rules([string]$tool) {  # 규칙 파일 끝에 "새 앱은 질문
   Write-Host "  · `"새 앱은 질문부터`" 규칙을 넣었어요: $f (빼려면 -NoRules)"
 }
 
+function Write-GitTemplate {  # 새로 만드는 git 저장소에 "저장 전 검사"(hooks/pre-commit)가 들어가게 한다. 전역 설치만
+  if ($Project) { return }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return }
+  $state = $env:GROWIT_VIBE_STATE; if (-not $state) { $state = Join-Path $HOME ".growit-vibe" }
+  $tplDir = Join-Path $state "git-template"; $tpl = $tplDir -replace '\\', '/'
+  $cur = ("$(git config --global --get init.templateDir)".Trim()) -replace '\\', '/'
+  if (Test-Path (Join-Path $state "no-rules")) {
+    if ($cur -eq $tpl) { git config --global --unset init.templateDir; Write-Host "  · 저장 전 검사를 뺐어요(이미 만든 프로젝트는 .git/hooks/pre-commit을 지우면 돼요)" }
+    return
+  }
+  if ($cur -and $cur -ne $tpl) { Write-Host "  · 이미 다른 git 템플릿($cur)을 쓰고 있어 저장 전 검사는 넣지 않았어요"; return }
+  $hd = Join-Path $tplDir "hooks"; New-Item -ItemType Directory -Force $hd | Out-Null
+  $hook = Join-Path $hd "pre-commit"
+  $txt = [IO.File]::ReadAllText((Join-All @($Root, "hooks", "pre-commit"))) -replace "`r`n", "`n"  # 줄 끝은 LF여야 git이 실행한다
+  [IO.File]::WriteAllText($hook, $txt, (New-Object Text.UTF8Encoding $false))
+  if ($PSVersionTable.PSEdition -eq "Core" -and -not $IsWindows) { chmod +x $hook }
+  if ($cur -ne $tpl) { git config --global init.templateDir $tpl; Write-Host "  · 새 프로젝트에 `"저장 전 검사`"(이름·이메일, 비밀 값)를 넣게 했어요 (빼려면 -NoRules)" }
+}
+
 function Install-One([string]$tool) {
-  if ($RulesOnly) { Write-Rules $tool; return }
+  if ($RulesOnly) { Write-Rules $tool; Write-GitTemplate; return }
   $d = Get-Dest $tool
   if (-not $d) { Write-Host "- ${tool}: 프로젝트 설치 미지원 (-Project 없이 다시 실행)"; return }
   New-Item -ItemType Directory -Force $d | Out-Null
@@ -141,6 +162,7 @@ function Install-One([string]$tool) {
   [IO.File]::WriteAllLines((Join-Path (Resolve-Path $d) $Manifest), [string[]]$lines)
   Write-Host "- ${tool}: $d 에 v$Version $($skills.Count)개 설치"
   Write-Rules $tool
+  Write-GitTemplate
 }
 
 function Get-InstalledDirs {  # 설치된 폴더마다 @{Dir; Names}

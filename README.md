@@ -88,6 +88,8 @@ powershell -ExecutionPolicy Bypass -File install.ps1 claude   # 또는 codex / a
 
 **설치하면 AI 규칙 파일도 몇 줄 바뀝니다.** 전역 설치 때 Claude Code는 `~/.claude/CLAUDE.md`, Codex는 `~/.codex/AGENTS.md` 끝에 "새 앱은 질문부터" 규칙을 넣습니다("질문 말고 바로 만들어줘"라고 해도 질문부터 하게 하려는 것). 원래 내용은 그대로 두고, 처음 고칠 때 `~/.growit-vibe-backup/`에 원본을 백업합니다. 넣고 싶지 않거나 빼려면 `./install.sh <도구> --no-rules`(Windows는 `-NoRules`), 다시 넣으려면 `--rules`. 프로젝트 설치와 Antigravity·Grok·Hermes는 규칙 파일을 건드리지 않습니다.
 
+**git 설정도 한 줄 바뀝니다.** 전역 설치는 `git config --global init.templateDir`을 `~/.growit-vibe/git-template`으로 정해, 새로 만드는 저장소에 "저장 전 검사"(`.git/hooks/pre-commit`)가 들어가게 합니다. 이 검사는 `PLAN.md`가 있는 프로젝트에서만 동작하고, 이름·이메일이 비어 있거나 `.env`·비밀 열쇠가 저장 목록에 있으면 저장을 막고 AI가 할 일을 알려 줍니다(스킬 글만으로는 5번 중 2번만 지켜졌기 때문입니다). 이미 다른 `init.templateDir`을 쓰고 있으면 건드리지 않습니다. `--no-rules`(Windows는 `-NoRules`)는 이것도 같이 끄고, 이미 만든 프로젝트에서는 `.git/hooks/pre-commit`을 지우면 됩니다.
+
 | 도구 | 전역 설치 위치 | 프로젝트 설치 위치 |
 |---|---|---|
 | Claude Code | `~/.claude/skills/` | `.claude/skills/` |

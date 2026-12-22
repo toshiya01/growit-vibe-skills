@@ -5,7 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "1"
-  version: "0.7.1"
+  version: "0.8.0"
 ---
 
 # vibe-setup — 귀찮은 일은 AI가 대신
