@@ -1,0 +1,82 @@
+body {
+  margin: 0;
+  background: #fffaf0;
+  color: #215441;
+  font: 16px/1.75 system-ui, sans-serif;
+}
+main {
+  width: min(86%, 880px);
+  margin: auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px 0 15px;
+  border-bottom: 1px solid #21544155;
+  font: bold 21px serif;
+}
+span {
+  font: 600 12px Georgia, serif;
+  letter-spacing: .22em;
+}
+* { box-sizing: border-box; }
+.spread {
+  display: grid;
+  align-items: center;
+  gap: 24px;
+  margin: auto 0;
+  padding: 24px 0 48px;
+  word-break: keep-all;
+}
+svg { width: min(75%, 300px); }
+.caption { margin-top: 12px; font-size: 14px; font-weight: bold; }
+h1 { font: bold clamp(23px, 6vw, 32px)/1.4 serif; margin: 6px 0; letter-spacing: -.04em; }
+p { margin: 0; color: #485b4c; }
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 20px;
+  text-align: left;
+  margin: 22px 0 0;
+  border-block: 1px solid #21544144;
+  padding: 16px 0;
+}
+dt { font-weight: bold; }
+dd { margin: 0; color: #303e36; }
+form { text-align: left; }
+h2 { margin: 0; font: bold 26px serif; }
+.notice { margin: 8px 0 22px; font-size: 14px; color: #904420; }
+label { font-weight: 600; }
+input, button { font: inherit; accent-color: #215441; }
+input[type=text], input[type=password], button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #829887;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.consent { display: flex; gap: 9px; margin: 20px 0 6px; font-size: 15px; }
+input[type=checkbox] { flex: none; width: 19px; height: 19px; margin: 4px 0 0; }
+#privacy { font-size: 14px; }
+button { background: #215441; color: white; font-weight: bold; margin-top: 22px; cursor: pointer; }
+button:hover { background: #153e30; }
+[role=status]:not(:empty) { margin-top: 12px; }
+@media (min-width: 820px) {
+  .spread { grid-template-columns: 1fr 1fr; gap: 5%; }
+  form { padding: 30px; background: #fffcf7; border: 1px solid #dedacb; border-radius: 20px; }
+}
+.admin { max-width: 480px; }
+.admin > form, .admin section { margin: 48px 0; text-align: left; }
+.admin label { display: block; margin-top: 24px; }
+.admin header form { padding: 0; border: none; background: transparent; }
+.admin header button, .admin a { color: inherit; font: 16px system-ui; }
+.admin header button { margin: 0; padding: 10px; background: transparent; }
+.admin ol { padding-left: 28px; }
+.admin li { padding: 12px; border-bottom: 1px solid #21544144; overflow-wrap: anywhere; }

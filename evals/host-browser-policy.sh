@@ -42,6 +42,10 @@ RULES
 # 평가용 격리 Codex 설정: Chrome 플러그인을 끈다.
 [plugins."chrome@openai-bundled"]
 enabled = false
+
+# 로그인 정보를 따라오는 계정 연결 앱(Vercel 등)을 끈다. 켜 두면 시험이 실제 계정에 닿는다(2026-12-25 전체 실행 2에서 확인).
+[features]
+apps = false
 TOML
 }
 
