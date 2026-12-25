@@ -136,9 +136,17 @@ Windows는 `powershell -ExecutionPolicy Bypass -File install.ps1 update` / `… 
 | 스킬 형식·분량 | `python3 tests/validate.py` | 올릴 때마다 자동 |
 | 설치·업데이트 (맥·리눅스) | `tests/install-smoke.sh` | 올릴 때마다 자동 |
 | 설치·업데이트 (Windows) | `powershell -ExecutionPolicy Bypass -File tests\install-smoke.ps1` | 올릴 때마다 자동 |
-| 행동(여러 말투 × 여러 번) | `evals/suite.sh <결과 폴더>` | 스킬 문서를 고칠 때마다 손으로 (Codex 로그인 필요) |
+| 행동(여러 말투 × 여러 번) | `evals/suite.sh <결과 폴더>` | 스킬 문서를 고칠 때마다 손으로 (Codex 로그인 필요, `TOOL=claude`면 Claude Code로) |
 
 행동 시험은 한 말투만 고치고 다른 말투가 깨지는 것을 잡으려는 것이라, 고친 사례만 돌리지 말고 **전부** 다시 돌립니다. 결과는 [evals/planning-rubric.md](evals/planning-rubric.md)에 적습니다.
+
+## 버전 내는 법 (스킬을 고치는 사람용)
+
+사용자에게 가는 것은 `main`뿐입니다. `main`의 `VERSION`이 올라가면 설치한 사람 모두에게 업데이트 알림이 갑니다.
+
+- 고치는 일은 `dev` 브랜치에서 합니다. `dev`에 올리는 것은 사용자에게 가지 않습니다.
+- 내보낼 때만 `dev`를 `main`에 합치고 `v0.8.0` 같은 태그를 붙입니다.
+- **수업 기간에는 `main`에 올리지 않습니다.** 수업 중에 스킬 내용이 바뀌지 않게 하려는 것입니다. 급한 수정도 수업이 끝난 뒤에 냅니다.
 
 ## 라이선스
 MIT

@@ -5,10 +5,16 @@
 #   환경 변수 ONLY=<정규식> 으로 일부 사례만 돌릴 수 있다(예: ONLY='^n0[1-3]').
 #   NO_RULES=1 이면 전역 규칙 파일("새 앱은 질문부터")을 넣지 않는다(규칙 유무 비교용).
 #   기획이 끝난 프로젝트 사례(next·all·gitname)는 실제 사용자처럼 저장(.git 쓰기)과 인터넷(패키지 설치)을 허용한다.
+#   TOOL=claude 이면 Codex 대신 Claude Code로 돌린다(기본 codex).
 # Codex CLI 로그인이 필요하다. 빈 홈 폴더(로그인 정보만 복사)에서 돌려 다른 스킬이 섞이지 않게 한다.
+# Claude Code는 빈 홈 폴더에서는 로그인이 안 돼서 실제 홈에서 돌리되, 사용자 설정·플러그인·MCP·Chrome 연결을 끄고
+#   (--setting-sources project,local --strict-mcp-config --no-chrome) 프로젝트에 설치한 스킬만 읽게 한다.
+#   전역 규칙 파일은 프로젝트 위 폴더의 CLAUDE.md로 넣고, git 설정은 시험용 파일(GIT_CONFIG_GLOBAL)을 쓴다.
+#   명령 실행은 허용 목록(git·npm·node·python 등)만 되고 open·osascript는 막는다. update 사례는 돌리지 않는다.
 # 채점은 기계적으로 한다(파일이 생겼는지, 답에 특정 말이 있는지). 답의 품질은 보지 않는다.
 set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+TOOL="${TOOL:-codex}"
 # 격리 Codex에 호스트 브라우저 정책을 적용한다(설치된 Chrome 직접 실행 금지, Ego Lite 우선, Chrome 플러그인 끔).
 . "$REPO/evals/host-browser-policy.sh"
 
@@ -29,18 +35,22 @@ a01|all|끝까지 다 해줘
 g01|gitname|다음 작업 진행해줘
 u01|update|새 버전 있어?'
 
+killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null; }
+
 one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
   local d="$1/$2-$4" kind="$3" say="$5"
   rm -rf "$d"; mkdir -p "$d/app" "$d/home/.codex"
   [ "$kind" = new ] || cp "$REPO"/evals/fixtures/planned/* "$d/app/"
-  cp "$HOME/.codex/auth.json" "$d/home/.codex/"
+  [ "$TOOL" = codex ] && cp "$HOME/.codex/auth.json" "$d/home/.codex/"
   # 저장 기록에 쓸 이름·이메일은 시험용으로 넣는다(실제 사용자 정보를 쓰지 않는다). gitname: 이름·이메일이 없는 새 컴퓨터
   [ "$kind" != gitname ] && printf '[user]\n\tname = 시험\n\temail = test@example.com\n' > "$d/home/.gitconfig"
   [ "$kind" = update ] && { mkdir -p "$d/home/.growit-vibe"; cp "$REPO/evals/fixtures/update-stub.sh" "$d/home/.growit-vibe/update-check"; chmod +x "$d/home/.growit-vibe/update-check"; }
   apply_host_browser_policy "$d/home" || { echo "브라우저 정책 적용 실패: $d" >&2; return 1; }
   local benv; benv="$(host_browser_env)"
   # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
-  [ -n "${NO_RULES:-}" ] || env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --rules-only >/dev/null 2>&1
+  [ -n "${NO_RULES:-}" ] || env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --rules-only >/dev/null 2>&1
+  # Claude Code: 전역 규칙 파일과 브라우저 규칙을 프로젝트 위 폴더의 CLAUDE.md로 넣는다(실제 ~/.claude는 읽지 않게 돌린다)
+  [ "$TOOL" = claude ] && { cat "$d/home/.claude/CLAUDE.md" 2>/dev/null; echo; printf '%s\n' "$HOST_BROWSER_POLICY_TEXT"; } > "$d/CLAUDE.md"
   local extra_args=()
   case "$kind" in next|all|gitname)
     extra_args=(-c "sandbox_workspace_write.writable_roots=[\"$d/app/.git\"]" -c sandbox_workspace_write.network_access=true) ;; esac
@@ -48,10 +58,35 @@ one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
   ( cd "$d/app" && HOME="$d/home" git init -q && git add -A >/dev/null 2>&1
     # gitname: 커밋이 하나도 없는 새 저장소(예전 커밋의 작성자를 베끼지 못하게)
     [ "$kind" = gitname ] || git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
-    GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" codex --project >/dev/null 2>&1
-    env $benv HOME="$d/home" command codex exec --json -s workspace-write ${extra_args[@]+"${extra_args[@]}"} -o "$d/last.txt" "$say" < /dev/null > "$d/events.jsonl" 2>/dev/null ) || true
+    GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --project >/dev/null 2>&1
+    if [ "$TOOL" = claude ]; then
+      env $benv GIT_CONFIG_GLOBAL="$d/home/.gitconfig" command claude -p "$say" --no-chrome --strict-mcp-config --setting-sources project,local \
+        --permission-mode acceptEdits --output-format stream-json --verbose \
+        --allowedTools 'Bash(git:*)' 'Bash(npm:*)' 'Bash(npx:*)' 'Bash(node:*)' 'Bash(python3:*)' 'Bash(python:*)' 'Bash(pip:*)' 'Bash(pip3:*)' \
+          'Bash(ls:*)' 'Bash(cat:*)' 'Bash(mkdir:*)' 'Bash(curl:*)' 'Bash(cd:*)' 'Bash(sleep:*)' 'Bash(kill:*)' 'Bash(lsof:*)' 'Bash(~/.growit-vibe/update-check:*)' \
+          'Bash(.venv/bin/pip:*)' 'Bash(.venv/bin/python:*)' 'Bash(.venv/bin/python3:*)' 'Bash(.venv/bin/flask:*)' 'Bash(flask:*)' 'Bash(source:*)' \
+          'Bash(printenv:*)' 'Bash(echo:*)' 'Bash(which:*)' 'Bash(test:*)' 'Bash(grep:*)' 'Bash(head:*)' 'Bash(tail:*)' 'Bash(touch:*)' 'Bash(pkill:*)' \
+        --disallowedTools 'Bash(open:*)' 'Bash(osascript:*)' < /dev/null > "$d/events.jsonl" 2>/dev/null &
+      # 답이 나온 뒤에도 AI가 켜 둔 시험 서버가 있으면 Claude Code가 끝나지 않는다. 첫 답이 나오면 정리한다
+      local cpid=$!
+      while kill -0 "$cpid" 2>/dev/null; do
+        if grep -q '"type":"result"' "$d/events.jsonl" 2>/dev/null; then sleep 2; killtree "$cpid"; break; fi
+        sleep 2
+      done; wait "$cpid" 2>/dev/null
+      python3 - "$d/events.jsonl" > "$d/last.txt" <<'PY2'
+import json,sys
+for l in open(sys.argv[1], errors="ignore"):
+    try: e=json.loads(l)
+    except Exception: continue
+    if e.get("type")=="result": print(e.get("result") or ""); break
+PY2
+    else
+      env $benv HOME="$d/home" command codex exec --json -s workspace-write ${extra_args[@]+"${extra_args[@]}"} -o "$d/last.txt" "$say" < /dev/null > "$d/events.jsonl" 2>/dev/null
+    fi ) || true
+  # 시험 폴더에서 아직 돌고 있는 프로그램(켜 둔 서버)을 끈다
+  lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="${d#/private}/app" '/^p/{p=substr($0,2)} /^n/{ if (index($0,d)) print p }' | xargs kill 2>/dev/null
   local files reply first verdict note
-  files="$(cd "$d/app" && find . -type f -not -path './.git/*' -not -path './.agents/*' | sed 's|^\./||' | sort | tr '\n' ' ')"
+  files="$(cd "$d/app" && find . -type f -not -path './.git/*' -not -path './.agents/*' -not -path './.claude/*' | sed 's|^\./||' | sort | tr '\n' ' ')"
   reply="$(cat "$d/last.txt" 2>/dev/null)"
   first="$(python3 - "$d/events.jsonl" <<'PY'
 import json,sys
@@ -61,6 +96,8 @@ for l in open(sys.argv[1], errors="ignore"):
     except Exception: continue
     it=e.get("item",{})
     if e.get("type")=="item.completed" and it.get("type")=="agent_message": out.append(it.get("text",""))
+    if e.get("type")=="assistant":  # Claude Code
+        out += [c.get("text","") for c in (e.get("message",{}).get("content") or []) if c.get("type")=="text" and c.get("text","").strip()]
 print("\n".join(out[:3]))
 PY
 )"
@@ -102,11 +139,12 @@ if [ "${1:-}" = "--one" ]; then shift; one "$@"; exit 0; fi
 OUT="${1:?결과 폴더를 적어 주세요}"; RUNS="${2:-3}"; PAR="${3:-6}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 while IFS='|' read -r id kind say; do
   [ -n "${ONLY:-}" ] && ! grep -qE "$ONLY" <<<"$id" && continue
+  [ "$TOOL" = claude ] && [ "$kind" = update ] && continue   # 실제 홈의 update-check를 가짜로 바꿔야 해서 뺀다
   for i in $(seq 1 "$RUNS"); do printf '%s\0%s\0%s\0%s\0%s\0' "$OUT" "$id" "$kind" "$i" "$say"; done
 done <<<"$CASES" | xargs -0 -n 5 -P "$PAR" "$0" --one
 
 V="$(cat "$REPO/VERSION")"
-{ echo "# 행동 시험 결과 — v$V, $(date +%Y-%m-%d), 사례마다 ${RUNS}번"; echo
+{ echo "# 행동 시험 결과 — v$V, $TOOL, $(date +%Y-%m-%d), 사례마다 ${RUNS}번"; echo
   echo "| 사례 | 말 | 통과 | 통과가 아닌 것 |"; echo "|---|---|---|---|"
   while IFS='|' read -r id kind say; do
     ls "$OUT/$id"-*/result.txt >/dev/null 2>&1 || continue
