@@ -123,7 +123,7 @@ function Write-Rules([string]$tool) {  # 규칙 파일 끝에 "새 앱은 질문
   if ($rest -and -not $rest.EndsWith("`n")) { $rest += "`n" }
   if ($rest -and -not $rest.EndsWith("`n`n") -and -not $rest.EndsWith("`n`r`n")) { $rest += "`n" }
   [IO.File]::WriteAllText($f, $rest + $block, $utf8)
-  Write-Host "  · `"새 앱은 질문부터`" 규칙을 넣었어요: $f (빼려면 -NoRules)"
+  Write-Host "  · `"새 앱은 질문부터`", `"기획이 있으면 스킬부터`" 규칙을 넣었어요: $f (빼려면 -NoRules)"
 }
 
 function Write-GitTemplate {  # 새로 만드는 git 저장소에 "저장 전 검사"(hooks/pre-commit)가 들어가게 한다. 전역 설치만

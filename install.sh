@@ -112,7 +112,7 @@ write_rules() {  # $1 = 도구. 규칙 파일 끝에 "새 앱은 질문부터" �
   [ -s "$tmp" ] && [ -n "$(tail -n 1 "$tmp")" ] && echo >> "$tmp"
   cat "$RULES_SRC" >> "$tmp"
   cat "$tmp" > "$f"; rm -f "$tmp"   # 덮어쓰기(mv 아님): 링크로 연결된 규칙 파일도 그대로 유지
-  echo "  · \"새 앱은 질문부터\" 규칙을 넣었어요: $f (빼려면 --no-rules)"
+  echo "  · \"새 앱은 질문부터\", \"기획이 있으면 스킬부터\" 규칙을 넣었어요: $f (빼려면 --no-rules)"
 }
 
 write_git_template() {  # 새로 만드는 git 저장소에 "저장 전 검사"(hooks/pre-commit)가 들어가게 한다. 전역 설치만
