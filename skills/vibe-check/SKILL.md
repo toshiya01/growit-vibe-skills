@@ -5,7 +5,7 @@ license: MIT
 metadata:
   course: growit-vibe-coding
   week: "2"
-  version: "0.8.2"
+  version: "0.8.3"
 ---
 
 # vibe-check — 완료 전 확인

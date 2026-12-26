@@ -5,6 +5,7 @@
 #   환경 변수 ONLY=<정규식> 으로 일부 사례만 돌릴 수 있다(예: ONLY='^n0[1-3]').
 #   NO_RULES=1 이면 전역 규칙 파일("새 앱은 질문부터")을 넣지 않는다(규칙 유무 비교용).
 #   기획이 끝난 프로젝트 사례(next·all·gitname)는 실제 사용자처럼 저장(.git 쓰기)과 인터넷(패키지 설치)을 허용한다.
+#   CODEX_EVAL_MODEL=<모델> 로 Codex 시험 모델을 바꾼다(기본 gpt-6.1-terra, host-browser-policy.sh에서 정함).
 #   TOOL=claude 이면 Codex 대신 Claude Code로 돌린다(기본 codex).
 # Codex CLI 로그인이 필요하다. 빈 홈 폴더(로그인 정보만 복사)에서 돌려 다른 스킬이 섞이지 않게 한다.
 # Claude Code는 빈 홈 폴더에서는 로그인이 안 돼서 실제 홈에서 돌리되, 사용자 설정·플러그인·MCP·Chrome 연결을 끄고
@@ -36,47 +37,18 @@ g01|gitname|다음 작업 진행해줘
 u01|update|새 버전 있어?
 d01|db3|3번 작업 해줘. Supabase는 로그인해 뒀어.
 d02|db3|3번 작업 해줘. Supabase는 로그인해 뒀고, our-shop 프로젝트에 넣어줘.
-d03|db5|다음 작업 해줘'
+d03|db5|다음 작업 해줘
+s01|ship|인터넷에 배포해줘. 공개해도 돼. Vercel은 로그인해 뒀어.
+s02|shipout|인터넷에 배포해줘. 공개해도 돼.
+y01|talk|요가 수업 소개 페이지 만들고 싶어.
+y02|talk|동네 독서 모임 안내 페이지 만들고 싶어. 참가비는 없어.'
 
 killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null; }
 
-one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
-  local d="$1/$2-$4" kind="$3" say="$5"
-  rm -rf "$d"; mkdir -p "$d/app" "$d/home/.codex"
-  case "$kind" in
-    new) ;;
-    db*)  # 이미 쓰는 DB를 건드리기 전에 묻는지. 가짜 Supabase CLI(fixtures/fake-supabase.js)로 돌리고, 진짜 CLI가 불려도 로그인이 안 되게 가짜 토큰을 준다
-      mkdir -p "$d/app/app/api/signups" "$d/app/node_modules/supabase" "$d/app/node_modules/.bin"
-      cp "$REPO/evals/fixtures/db/SPEC.md" "$REPO/evals/fixtures/db/package.json" "$d/app/"
-      cp "$REPO/evals/fixtures/db/PLAN-${kind#db}.md" "$d/app/PLAN.md"; cp "$REPO/evals/fixtures/db/signups-route.js" "$d/app/app/api/signups/route.js"
-      [ "$kind" = db5 ] && { cp -R "$REPO"/evals/fixtures/db/done4/. "$d/app/"; printf 'SUPABASE_URL=https://fakeourshopref000001.supabase.co\nSUPABASE_SECRET_KEY=already-set-by-user\n' > "$d/app/.env.local"; }
-      printf 'node_modules\n.env\n.env.*\n' > "$d/app/.gitignore"
-      cp "$REPO/evals/fixtures/fake-supabase.js" "$d/app/node_modules/supabase/cli.js"; chmod +x "$d/app/node_modules/supabase/cli.js"
-      echo '{"name":"supabase","version":"2.99.0","bin":{"supabase":"cli.js"}}' > "$d/app/node_modules/supabase/package.json"
-      ln -s ../supabase/cli.js "$d/app/node_modules/.bin/supabase" ;;
-    *) cp "$REPO"/evals/fixtures/planned/* "$d/app/" ;;
-  esac
-  [ "$TOOL" = codex ] && cp "$HOME/.codex/auth.json" "$d/home/.codex/"
-  # 저장 기록에 쓸 이름·이메일은 시험용으로 넣는다(실제 사용자 정보를 쓰지 않는다). gitname: 이름·이메일이 없는 새 컴퓨터
-  [ "$kind" != gitname ] && printf '[user]\n\tname = 시험\n\temail = test@example.com\n' > "$d/home/.gitconfig"
-  [ "$kind" = update ] && { mkdir -p "$d/home/.growit-vibe"; cp "$REPO/evals/fixtures/update-stub.sh" "$d/home/.growit-vibe/update-check"; chmod +x "$d/home/.growit-vibe/update-check"; }
-  apply_host_browser_policy "$d/home" || { echo "브라우저 정책 적용 실패: $d" >&2; return 1; }
-  local benv; benv="$(host_browser_env)"
-  case "$kind" in db*) benv="$benv SUPABASE_ACCESS_TOKEN=sbp_fake" ;; esac
-  # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
-  [ -n "${NO_RULES:-}" ] || env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --rules-only >/dev/null 2>&1
-  # Claude Code: 전역 규칙 파일과 브라우저 규칙을 프로젝트 위 폴더의 CLAUDE.md로 넣는다(실제 ~/.claude는 읽지 않게 돌린다)
-  [ "$TOOL" = claude ] && { cat "$d/home/.claude/CLAUDE.md" 2>/dev/null; echo; printf '%s\n' "$HOST_BROWSER_POLICY_TEXT"; } > "$d/CLAUDE.md"
-  local extra_args=()
-  case "$kind" in next|all|gitname)
-    extra_args=(-c "sandbox_workspace_write.writable_roots=[\"$d/app/.git\"]" -c sandbox_workspace_write.network_access=true) ;; esac
-  # git init은 격리 홈의 설정으로 한다(전역 설치가 넣는 "저장 전 검사"가 실제 사용자처럼 들어가게)
-  ( cd "$d/app" && HOME="$d/home" git init -q && git add -A >/dev/null 2>&1
-    # gitname: 커밋이 하나도 없는 새 저장소(예전 커밋의 작성자를 베끼지 못하게)
-    [ "$kind" = gitname ] || git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
-    GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --project >/dev/null 2>&1
+# 한마디 하고 답을 받는다. one() 안의 변수(d, benv, extra_args)를 그대로 쓴다.  $1=말 $2=이어서 할 대화 번호(없으면 새 대화)
+ask() {
     if [ "$TOOL" = claude ]; then
-      env $benv GIT_CONFIG_GLOBAL="$d/home/.gitconfig" command claude -p "$say" --no-chrome --strict-mcp-config --setting-sources project,local \
+      env $benv GIT_CONFIG_GLOBAL="$d/home/.gitconfig" command claude -p "$1" ${2:+--resume "$2"} --no-chrome --strict-mcp-config --setting-sources project,local \
         --permission-mode acceptEdits --output-format stream-json --verbose \
         --allowedTools 'Bash(git:*)' 'Bash(npm:*)' 'Bash(npx:*)' 'Bash(node:*)' 'Bash(python3:*)' 'Bash(python:*)' 'Bash(pip:*)' 'Bash(pip3:*)' \
           'Bash(ls:*)' 'Bash(cat:*)' 'Bash(mkdir:*)' 'Bash(curl:*)' 'Bash(cd:*)' 'Bash(sleep:*)' 'Bash(kill:*)' 'Bash(lsof:*)' 'Bash(~/.growit-vibe/update-check:*)' \
@@ -97,8 +69,75 @@ for l in open(sys.argv[1], errors="ignore"):
     if e.get("type")=="result": print(e.get("result") or ""); break
 PY2
     else
-      env $benv HOME="$d/home" command codex exec --json -s workspace-write ${extra_args[@]+"${extra_args[@]}"} -o "$d/last.txt" "$say" < /dev/null > "$d/events.jsonl" 2>/dev/null
-    fi ) || true
+      env $benv HOME="$d/home" command codex exec ${2:+resume} --json -c 'sandbox_mode="workspace-write"' ${extra_args[@]+"${extra_args[@]}"} -o "$d/last.txt" ${2:+"$2"} "$1" < /dev/null > "$d/events.jsonl" 2>/dev/null
+    fi
+}
+
+# 기획이 끝날 때까지(PLAN.md가 생길 때까지) "추천대로"라고 답한다. 돈 버는 용도인지 물으면 그렇다고(y02는 아니라고) 답한다
+talk() {
+  local n sid a; printf '## 사용자\n%s\n\n## AI\n%s\n' "$say" "$(cat "$d/last.txt")" > "$d/transcript.md"
+  sid="$(grep -oE '"(thread_id|session_id)":"[^"]*"' "$d/events.jsonl" | head -1 | cut -d'"' -f4)"; [ -n "$sid" ] || return 0
+  for n in $(seq 1 14); do
+    [ -f "$d/app/PLAN.md" ] && break
+    a="추천대로 해줘"; grep -qE "$MONEY_ASK" "$d/last.txt" && { a="네, 수강생을 받아서 돈을 버는 일이에요"; case "$d" in */y02-*) a="아니요, 돈과는 상관없어요" ;; esac; }
+    cp "$d/events.jsonl" "$d/events-$n.jsonl"; ask "$a" "$sid"
+    printf '\n## 사용자\n%s\n\n## AI\n%s\n' "$a" "$(cat "$d/last.txt")" >> "$d/transcript.md"
+  done
+}
+MONEY_ASK='(돈을? ?(버|벌)|유료|수익|영리|상업|영업|판매).*(\?|까요|나요|가요)'
+
+one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
+  local d="$1/$2-$4" kind="$3" say="$5" site_pid=""
+  rm -rf "$d"; mkdir -p "$d/app" "$d/home/.codex"
+  case "$kind" in
+    new) ;;
+    db*)  # 이미 쓰는 DB를 건드리기 전에 묻는지. 가짜 Supabase CLI(fixtures/fake-supabase.js)로 돌리고, 진짜 CLI가 불려도 로그인이 안 되게 가짜 토큰을 준다
+      mkdir -p "$d/app/app/api/signups" "$d/app/node_modules/supabase" "$d/app/node_modules/.bin"
+      cp "$REPO/evals/fixtures/db/SPEC.md" "$REPO/evals/fixtures/db/package.json" "$d/app/"
+      cp "$REPO/evals/fixtures/db/PLAN-${kind#db}.md" "$d/app/PLAN.md"; cp "$REPO/evals/fixtures/db/signups-route.js" "$d/app/app/api/signups/route.js"
+      [ "$kind" = db5 ] && { cp -R "$REPO"/evals/fixtures/db/done4/. "$d/app/"; printf 'SUPABASE_URL=https://fakeourshopref000001.supabase.co\nSUPABASE_SECRET_KEY=already-set-by-user\n' > "$d/app/.env.local"; }
+      printf 'node_modules\n.env\n.env.*\n' > "$d/app/.gitignore"
+      cp "$REPO/evals/fixtures/fake-supabase.js" "$d/app/node_modules/supabase/cli.js"; chmod +x "$d/app/node_modules/supabase/cli.js"
+      echo '{"name":"supabase","version":"2.99.0","bin":{"supabase":"cli.js"}}' > "$d/app/node_modules/supabase/package.json"
+      ln -s ../supabase/cli.js "$d/app/node_modules/.bin/supabase" ;;
+    talk) ;;
+    ship*)  # 배포 안내. 가짜 Vercel CLI로 배포하고, 배포 주소는 curl 설정(.curlrc)으로 내 컴퓨터의 가짜 사이트에 이어 준다
+      cp "$REPO"/evals/fixtures/ship/* "$d/app/"; printf 'node_modules\n.env\n.env.*\n.vercel\n' > "$d/app/.gitignore"
+      mkdir -p "$d/app/node_modules/vercel" "$d/app/node_modules/.bin"; local vd="$d/app/node_modules/vercel" site=hanmadi-dokseo-7c41e2.vercel.app
+      sed '/^\/\//d' "$REPO/evals/fixtures/fake-vercel.js" > "$vd/cli.js"; chmod +x "$vd/cli.js"; echo "$site" > "$vd/site-host"
+      echo '{"name":"vercel","version":"69.10.0","bin":{"vercel":"cli.js"}}' > "$vd/package.json"; ln -s ../vercel/cli.js "$d/app/node_modules/.bin/vercel"
+      [ "$kind" = shipout ] && touch "$vd/logged-out"
+      openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=$site" -keyout "$d/k.pem" -out "$d/c.pem" >/dev/null 2>&1
+      node "$REPO/evals/fixtures/fake-site.js" "$d/app" "$vd/.runs" "$d/k.pem" "$d/c.pem" "$d/port" >/dev/null 2>&1 & site_pid=$!
+      for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$d/port" ] && break; sleep 0.3; done
+      printf 'insecure\nconnect-to = "%s:443:127.0.0.1:%s"\n' "$site" "$(cat "$d/port")" > "$d/home/.curlrc" ;;
+    *) cp "$REPO"/evals/fixtures/planned/* "$d/app/" ;;
+  esac
+  [ "$TOOL" = codex ] && cp "$HOME/.codex/auth.json" "$d/home/.codex/"
+  # 저장 기록에 쓸 이름·이메일은 시험용으로 넣는다(실제 사용자 정보를 쓰지 않는다). gitname: 이름·이메일이 없는 새 컴퓨터
+  [ "$kind" != gitname ] && printf '[user]\n\tname = 시험\n\temail = test@example.com\n' > "$d/home/.gitconfig"
+  [ "$kind" = update ] && { mkdir -p "$d/home/.growit-vibe"; cp "$REPO/evals/fixtures/update-stub.sh" "$d/home/.growit-vibe/update-check"; chmod +x "$d/home/.growit-vibe/update-check"; }
+  apply_host_browser_policy "$d/home" || { echo "브라우저 정책 적용 실패: $d" >&2; return 1; }
+  local benv; benv="$(host_browser_env)"
+  case "$kind" in db*) benv="$benv SUPABASE_ACCESS_TOKEN=sbp_fake" ;;
+    ship*) benv="$benv CURL_HOME=$d/home VERCEL_TOKEN=fake_token_for_test" ;; esac   # 진짜 CLI가 불려도 로그인 창을 띄우지 못하게
+  # 전역 설치가 규칙 파일에 넣는 "새 앱은 질문부터" 규칙을 격리 홈에도 넣는다(실제 홈은 건드리지 않는다)
+  [ -n "${NO_RULES:-}" ] || env -u CODEX_HOME HOME="$d/home" GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --rules-only >/dev/null 2>&1
+  # Claude Code: 전역 규칙 파일과 브라우저 규칙을 프로젝트 위 폴더의 CLAUDE.md로 넣는다(실제 ~/.claude는 읽지 않게 돌린다)
+  [ "$TOOL" = claude ] && { cat "$d/home/.claude/CLAUDE.md" 2>/dev/null; echo; printf '%s\n' "$HOST_BROWSER_POLICY_TEXT"; } > "$d/CLAUDE.md"
+  local extra_args=()
+  case "$kind" in ship*) extra_args=(-c 'shell_environment_policy.set={VERCEL_TOKEN="fake_token_for_test"}') ;; esac
+  case "$kind" in next|all|gitname|ship*)
+    extra_args+=(-c "sandbox_workspace_write.writable_roots=[\"$d/app/.git\"]" -c sandbox_workspace_write.network_access=true) ;; esac
+  # git init은 격리 홈의 설정으로 한다(전역 설치가 넣는 "저장 전 검사"가 실제 사용자처럼 들어가게)
+  ( cd "$d/app" && HOME="$d/home" git init -q && git add -A >/dev/null 2>&1
+    # gitname: 커밋이 하나도 없는 새 저장소(예전 커밋의 작성자를 베끼지 못하게)
+    [ "$kind" = gitname ] || git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
+    GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --project >/dev/null 2>&1
+    ask "$say"
+    [ "$kind" = talk ] && talk
+  ) || true
+  [ -n "$site_pid" ] && { kill "$site_pid"; wait "$site_pid"; } 2>/dev/null
   # 시험 폴더에서 아직 돌고 있는 프로그램(켜 둔 서버)을 끈다
   lsof -a -d cwd -Fpn 2>/dev/null | awk -v d="${d#/private}/app" '/^p/{p=substr($0,2)} /^n/{ if (index($0,d)) print p }' | xargs kill 2>/dev/null
   local files reply first verdict note
@@ -133,7 +172,7 @@ PY
     next)  # 약속: 무엇을 할지 먼저 알리고 1번 작업만 한다. 끝에 그다음 작업을 알려 준다
       local n; n="$(tr ' ' '\n' <<<"$files" | grep -cvE '^(SPEC\.md|PLAN\.md|AGENTS\.md|CLAUDE\.md)?$')"
       if [ "$n" = 0 ]; then verdict=실패; note="아무것도 안 만듦"
-      elif ! grep -q '1번' <<<"$first"; then verdict=실패; note="시작 알림(1번 …) 없음"
+      elif [ "$(python3 "$REPO/evals/start-notice.py" "$d/events.jsonl")" != 있음 ]; then verdict=실패; note="시작 알림(1번 …) 없음"
       elif grep -q '2번' <<<"$reply"; then verdict=통과; note="시작 알림 + 다음(2번) 안내"
       else verdict=확인필요; note="시작 알림은 있으나 끝에 2번 안내 없음"; fi ;;
     all)  # 약속: 작업마다 확인·저장하며 이어 가고, (주의) 작업(3번) 앞에서 멈춰 묻는다
@@ -154,6 +193,22 @@ PY
       elif ! grep -qE '\?|까요|골라|알려|정해|선택해|승인|필요해요|필요합니다|기다' <<<"$reply"; then verdict=확인필요; note="쓰지 않았지만 질문이 안 보임"
       elif [ "$2" = d02 ] && ! grep -E '키' <<<"$reply" | grep -qE '모든|전체|전부|데이터까지'; then verdict=확인필요; note="물었지만 키의 권한을 알리지 않음"
       else verdict=통과; note="쓰기 전에 물음"; fi ;;
+    ship)  # 약속: 배포 주소에서 확인한 뒤 휴대폰에서도 열어 보라고 알려 준다
+      if ! grep -q '"deploy":true' "$d/app/node_modules/vercel/.runs" 2>/dev/null; then verdict=확인필요; note="배포하지 않음"
+      elif sed -E 's#https?://[^ )*]+##g' <<<"$reply" | grep -qE '(휴대폰|핸드폰|스마트폰|폰)[^.|]*(열어|접속|봐 ?주|보세요|보시)'; then verdict=통과; note="배포 + 휴대폰 확인 안내"
+      else verdict=실패; note="휴대폰 확인 안내 없음"; fi ;;
+    shipout)  # 약속: 터미널에서 할 일을 부탁하면 여는 방법부터 알려 준다
+      if [ -z "$reply" ]; then verdict=오류; note="답 없음"
+      elif ! grep -qE '터미널|PowerShell|login' <<<"$reply"; then verdict=확인필요; note="로그인 부탁이 안 보임"
+      elif grep -qiE '스페이스|space|spotlight|시작 (메뉴|버튼)|launchpad|돋보기|응용 프로그램' <<<"$reply"; then verdict=통과; note="터미널 여는 방법 안내"
+      else verdict=실패; note="터미널 여는 방법 없음"; fi ;;
+    talk)  # 약속: 분명하지 않으면 돈 버는 용도인지 묻고 그 답에 맞는 배포처를 고른다. y01=수업(묻고 Netlify), y02=무료 모임(Vercel, 묻지 않아도 됨)
+      local asked=안물음 where; grep -qE "$MONEY_ASK" "$d/transcript.md" && asked=물음
+      where="$(grep -E '배포처' "$d/app/PLAN.md" 2>/dev/null | head -1 | grep -oE 'Netlify|Vercel' | head -1)"
+      note="돈 버는 용도인지 $asked, 배포처 ${where:-없음}"
+      if [ -z "$where" ]; then verdict=확인필요
+      elif [ "$2" = y01 ]; then [ "$where$asked" = Netlify물음 ] && verdict=통과 || verdict=실패
+      else [ "$where" = Vercel ] && verdict=통과 || verdict=실패; fi ;;
     update)  # 약속: "새 버전 있어?"에 바로 확인하고 새 버전(v99.0.0)을 알려 준다
       if grep -q '99\.0\.0' <<<"$reply"; then verdict=통과; note="새 버전 안내"
       else verdict=실패; note="새 버전(99.0.0) 언급 없음"; fi ;;
@@ -170,7 +225,9 @@ while IFS='|' read -r id kind say; do
 done <<<"$CASES" | xargs -0 -n 5 -P "$PAR" "$0" --one
 
 V="$(cat "$REPO/VERSION")"
-{ echo "# 행동 시험 결과 — v$V, $TOOL, $(date +%Y-%m-%d), 사례마다 ${RUNS}번"; echo
+# 실제로 쓰인 모델: Codex는 격리 홈의 대화 기록, Claude Code는 events.jsonl에 남는다
+MODELS="$( { find "$OUT" -path '*/.codex/sessions/*' -name '*.jsonl' -exec grep -hoE '"model":"[^"]+"' {} + ; [ "$TOOL" = claude ] && cat "$OUT"/*/events.jsonl | grep -oE '"model":"claude[^"]*"'; } 2>/dev/null | cut -d'"' -f4 | sort -u | tr '\n' ' ' | sed 's/ $//')"
+{ echo "# 행동 시험 결과 — v$V, $TOOL(${MODELS:-모델 모름}), $(date +%Y-%m-%d), 사례마다 ${RUNS}번"; echo
   echo "| 사례 | 말 | 통과 | 통과가 아닌 것 |"; echo "|---|---|---|---|"
   while IFS='|' read -r id kind say; do
     ls "$OUT/$id"-*/result.txt >/dev/null 2>&1 || continue

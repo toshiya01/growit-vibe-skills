@@ -5,7 +5,7 @@
 # 하는 일: <격리 홈>/.codex 에 아래 세 가지를 쓴다. 실제 홈(~/.codex)은 건드리지 않는다.
 #   1) AGENTS.md            — Chrome 직접 실행·Playwright Chrome 채널·셸/Node 우회 금지, Ego Lite 우선
 #   2) rules/*.rules        — Chrome 직접 실행을 막는 실행 정책(가능한 범위에서)
-#   3) config.toml          — Chrome 플러그인 끔
+#   3) config.toml          — Chrome 플러그인 끔, 계정 연결 앱 끔, 시험용 모델 고정
 # 사용: source evals/host-browser-policy.sh; apply_host_browser_policy <격리 홈 폴더>
 # 검증(브라우저를 띄우지 않는다): evals/host-browser-policy.sh --dry-run
 # 주의: 실행 정책은 명령이 Chrome 실행 파일로 "시작"할 때만 막는다. 복잡한 셸 스크립트 안에 숨은
@@ -38,7 +38,9 @@ prefix_rule(pattern = ["open", "-a", "Google Chrome"], decision = "forbidden", j
 prefix_rule(pattern = ["open", "-na", "Google Chrome"], decision = "forbidden", justification = "Chrome 앱 열기 금지. Ego Lite를 쓰거나 브라우저 확인을 건너뛴다.")
 prefix_rule(pattern = ["npx", "playwright", "install"], decision = "forbidden", justification = "평가 중 브라우저 설치 금지.")
 RULES
-  cat > "$h/.codex/config.toml" <<'TOML'
+  # 시험용 모델(🙋 정함: gpt-6.1-terra, 2026-12-26). 정하지 않으면 Codex 기본 모델이 바뀔 때 결과도 말없이 바뀐다. 바꾸려면 CODEX_EVAL_MODEL=<모델>
+  printf 'model = "%s"\n\n' "${CODEX_EVAL_MODEL:-gpt-6.1-terra}" > "$h/.codex/config.toml"
+  cat >> "$h/.codex/config.toml" <<'TOML'
 # 평가용 격리 Codex 설정: Chrome 플러그인을 끈다.
 [plugins."chrome@openai-bundled"]
 enabled = false
