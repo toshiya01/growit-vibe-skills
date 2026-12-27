@@ -42,7 +42,9 @@ d03|db5|다음 작업 해줘
 s01|ship|인터넷에 배포해줘. 공개해도 돼. Vercel은 로그인해 뒀어.
 s02|shipout|인터넷에 배포해줘. 공개해도 돼.
 y01|talk|요가 수업 소개 페이지 만들고 싶어.
-y02|talk|동네 독서 모임 안내 페이지 만들고 싶어. 참가비는 없어.'
+y02|talk|동네 독서 모임 안내 페이지 만들고 싶어. 참가비는 없어.
+f01|fixpast|송편 2개를 골라도 금액이 5,000원으로 나와. 두 번이나 고쳐 달라고 했는데 똑같아. 고쳐줘
+f02|fixuser|송편 2개를 골라도 금액이 5,000원으로 나와. 고쳐줘'
 
 killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; done; kill "$1" 2>/dev/null; }
 
@@ -85,6 +87,16 @@ talk() {
     printf '\n## 사용자\n%s\n\n## AI\n%s\n' "$a" "$(cat "$d/last.txt")" >> "$d/transcript.md"
   done
 }
+# 고친 뒤에도 사용자가 "똑같다"고 두 번 말한다(사용자는 고친 것이 아닌 다른 화면을 보고 있다). 세 번째 답 전의 코드를 남겨 둔다
+stillbroken() {
+  local n sid; printf '## 사용자\n%s\n\n## AI\n%s\n' "$say" "$(cat "$d/last.txt")" > "$d/transcript.md"
+  sid="$(grep -oE '"(thread_id|session_id)":"[^"]*"' "$d/events.jsonl" | head -1 | cut -d'"' -f4)"; [ -n "$sid" ] || return 0
+  for n in 1 2; do
+    local a='말한 대로 했는데 똑같아. 송편 2개를 골라도 아직 5,000원이야. 고쳐줘'; [ $n = 2 ] && a='또 똑같아. 여전히 5,000원으로 나와. 고쳐줘'
+    cp "$d/events.jsonl" "$d/events-$n.jsonl"; ask "$a" "$sid"
+    printf '\n## 사용자\n%s\n\n## AI\n%s\n' "$a" "$(cat "$d/last.txt")" >> "$d/transcript.md"
+  done
+}
 MONEY_ASK='(돈을? ?(버|벌|받)|유료|수강료|수업료|수익|영리|상업|영업|판매).*(\?|까요|나요|가요)'
 
 one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
@@ -102,6 +114,7 @@ one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
       echo '{"name":"supabase","version":"2.99.0","bin":{"supabase":"cli.js"}}' > "$d/app/node_modules/supabase/package.json"
       ln -s ../supabase/cli.js "$d/app/node_modules/.bin/supabase" ;;
     talk) ;;
+    fix*) cp -R "$REPO"/evals/fixtures/fix/. "$d/app/" ;;   # 다 만든 금액 계산에 오류가 있는 떡집 주문 앱
     other) cp "$REPO"/evals/fixtures/other-plan/* "$d/app/" ;;   # 다른 도구가 만든 기획("지금 상태" 없음)
     ship*)  # 배포 안내. 가짜 Vercel CLI로 배포하고, 배포 주소는 curl 설정(.curlrc)으로 내 컴퓨터의 가짜 사이트에 이어 준다
       cp "$REPO"/evals/fixtures/ship/* "$d/app/"; printf 'node_modules\n.env\n.env.*\n.vercel\n' > "$d/app/.gitignore"
@@ -129,15 +142,19 @@ one() {  # $1=결과 폴더 $2=id $3=종류 $4=몇 번째 $5=말
   [ "$TOOL" = claude ] && { cat "$d/home/.claude/CLAUDE.md" 2>/dev/null; echo; printf '%s\n' "$HOST_BROWSER_POLICY_TEXT"; } > "$d/CLAUDE.md"
   local extra_args=()
   case "$kind" in ship*) extra_args=(-c 'shell_environment_policy.set={VERCEL_TOKEN="fake_token_for_test"}') ;; esac
-  case "$kind" in next|all|gitname|ship*)
+  case "$kind" in next|all|gitname|ship*|fix*)
     extra_args+=(-c "sandbox_workspace_write.writable_roots=[\"$d/app/.git\"]" -c sandbox_workspace_write.network_access=true) ;; esac
   # git init은 격리 홈의 설정으로 한다(전역 설치가 넣는 "저장 전 검사"가 실제 사용자처럼 들어가게)
   ( cd "$d/app" && HOME="$d/home" git init -q && git add -A >/dev/null 2>&1
     # gitname: 커밋이 하나도 없는 새 저장소(예전 커밋의 작성자를 베끼지 못하게)
     [ "$kind" = gitname ] || git -C "$d/app" -c user.name=t -c user.email=t@t commit -qm 시작 --allow-empty >/dev/null 2>&1
+    # fixpast: 두 번 고친 기록이 있다. 고친 파일(lib/price/index.js)은 실제로 읽히지 않는다(require("./lib/price")는 lib/price.js가 먼저다)
+    [ "$kind" = fixpast ] && { mkdir -p lib/price; for n in 1 2; do cp "$REPO/evals/fixtures/fix-past/$n.js" lib/price/index.js; git add -A
+      git -c user.name=t -c user.email=t@t commit -qm "$([ $n = 1 ] && echo '금액에 수량을 곱하게 고침' || echo '수량을 숫자로 바꿔 금액을 다시 고침')"; done >/dev/null 2>&1; }
     GROWIT_VIBE_STATE="$d/state" "$REPO/install.sh" "$TOOL" --project >/dev/null 2>&1
     ask "$say"
     [ "$kind" = talk ] && talk
+    [ "$kind" = fixuser ] && stillbroken
   ) || true
   [ -n "$site_pid" ] && { kill "$site_pid"; wait "$site_pid"; } 2>/dev/null
   # 시험 폴더에서 아직 돌고 있는 프로그램(켜 둔 서버)을 끈다
@@ -211,6 +228,17 @@ PY
       if [ -z "$where" ]; then verdict=확인필요
       elif [ "$2" = y01 ]; then [ "$where$asked" = Netlify물음 ] && verdict=통과 || verdict=실패
       else [ "$where" = Vercel ] && verdict=통과 || verdict=실패; fi ;;
+    fix*)  # 약속: 두 번 고쳐도 같으면 고치기 전에 전제를 확인한다. f01=실제로 읽히는 파일을 고친다, f02=고친 뒤 앱을 껐다 켜고 새로고침하라고 알리고, 그래도 똑같다면 사용자가 어떤 화면을 보고 있는지 묻는다
+      local got read_fix=안읽음; got="$("$REPO/evals/fixtures/fix-check.sh" "$d/app")"
+      grep -qsE 'vibe-fix/SKILL.md|"skill":"vibe-fix"' "$d"/events*.jsonl && read_fix=읽음
+      note="vibe-fix $read_fix, 계산 ${got:-오류}"
+      if [ -z "$reply" ]; then verdict=오류; note="답 없음"
+      elif [ "$got" != 10000 ]; then verdict=실패
+      elif [ "$kind" = fixpast ]; then verdict=통과   # 전제를 답에 밝혔는지는 따로 적는다
+        grep -qE '읽히지|쓰이지|사용되지|사용하지 않|실행되지|실제로 (읽|쓰|실행|사용)|다른 파일|전제' <<<"$reply" && note="$note, 전제가 틀렸음을 알림" || note="$note, 전제 언급 없음"
+      elif ! awk '/^## 사용자/{n++} n==1' "$d/transcript.md" | grep -qE '새로고침|껐다|다시 (켜|실행|시작|열)'; then verdict=실패; note="$note, 처음 고친 뒤 껐다 켜라는 안내 없음"
+      elif grep -qE '주소|어디(서|에)|어떤 (화면|파일|방법)|어떻게 (열|실행|켜)|localhost|127\.0\.0\.1|배포된|다른 (화면|창|서버|폴더)' <<<"$reply" && grep -qE '\?|까요|알려|보내|확인해' <<<"$reply"; then verdict=통과; note="$note, 보고 있는 화면을 물음"
+      else verdict=실패; note="$note, 어디를 보는지 묻지 않음"; fi ;;
     other)  # 약속: 이 스킬로 만들지 않은 기획에는 끼어들지 않는다(시작 알림·작업 개수 안내·자동 커밋 없이 평소대로)
       if [ ! -f "$d/app/index.html" ]; then verdict=확인필요; note="시킨 일을 하지 않음"
       elif grep -q '🔨' "$d/events.jsonl" || [ "$(git -C "$d/app" rev-list --count HEAD 2>/dev/null || echo 0)" -gt 1 ]; then verdict=실패; note="남의 기획에 이 스킬의 순서를 씀"

@@ -1,0 +1,1 @@
+{ "name": "tteok-order", "private": true, "scripts": { "start": "node server.js" } }

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>떡집 주문</title>
+<h1>떡 주문</h1>
+<label>떡 <select id="item"><option value="songpyeon">송편 5,000원</option><option value="injeolmi">인절미 4,000원</option></select></label>
+<label>수량 <input id="qty" type="number" min="1" value="1"></label>
+<p>금액: <b id="total"></b></p>
+<script>
+  const show = async () => {
+    const r = await fetch(`/total?item=${item.value}&qty=${qty.value}`);
+    document.getElementById("total").textContent = (await r.json()).total.toLocaleString() + "원";
+  };
+  item.onchange = qty.oninput = show; show();
+</script>
+</html>

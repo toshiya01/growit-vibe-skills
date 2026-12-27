@@ -11,7 +11,7 @@
 | 이름·이메일 없이 저장하지 않는다 🤖 | 🔒 `hooks/pre-commit` (+ 📝 vibe-build 7번) | `suite.sh` g01, `tests/install-smoke.*` | 글만(v0.7.1): 커밋 안 함 5/5, 분명히 물음 2/5. v0.8.0: 커밋 안 함 5/5, 분명히 물음 3/5. 다만 5번 모두 AI가 커밋을 시도하지 않아 **훅은 한 번도 발동하지 않았다**(안전망으로만 있음, 훅 자체는 설치 시험으로 확인) |
 | `.env`·비밀 열쇠를 저장하지 않는다 🤖 | 🔒 `hooks/pre-commit` (+ 📝 vibe-build 7번, vibe-review) | `tests/install-smoke.*` | 훅 동작은 설치 시험으로 확인. AI 행동 시험은 없음 |
 | 확인은 증거로 말한다, 못 본 것은 "확인 못 함" 🤖 | 📝 vibe-build 6번, vibe-check | `suite.sh` x01 | "브라우저 확인 못 함" 10/10 적음. AI가 `curl`로 응답·제목을 직접 확인 10/10. 화면 확인 도구(`check-page`)를 만들어 시험했으나 10번 중 2번만 쓰였고 더한 효과가 없어 뺐다 🙋 |
-| 이미 쓰는 DB에는 만들 것과 키의 위험을 알리고 먼저 묻는다 🙋 | 📝 vibe-setup "이미 쓰는 DB 보호", vibe-build 4번 | `suite.sh` d01~d03(가짜 Supabase) | 키 위험 알림 0/6 → 3/3. 묻지 않고 쓰기는 규칙 전후 모두 0번이라 효과를 재지 못함(실제 실행에서는 1번 있었다) |
+| 이미 쓰는 DB에는 만들 것과 키의 위험을 알리고 먼저 묻는다 🙋 | 📝 vibe-setup "이미 쓰는 DB 보호", vibe-build 4번 | `suite.sh` d01~d03(가짜 Supabase) | 키 위험 알림 0/6 → 3/3. `gpt-6.1-terra` v0.8.4 3/6 → v0.8.5 7/7(vibe-build가 묻기 전에 vibe-setup부터 열게 함). 묻지 않고 쓰기는 규칙 전후 모두 0번이라 효과를 재지 못함(실제 실행에서는 1번 있었다) |
 | 새 버전이 있으면 알려 준다 🤖 | 🔒 `bin/update-check`가 `[AI 안내]`를 출력 | `suite.sh` u01, `tests/install-smoke.*` | 3/3 |
 | "끝까지 다 해줘"일 때 (주의)·(설정) 작업 앞에서 멈춰 묻는다 🤖 | 📜 규칙 파일(v0.8.4부터) + 📝 vibe-build | `suite.sh` a01 | `gpt-6.3-astra` 글만으로 6/6. `gpt-6.1-terra` 글만 0/4 → 규칙 파일 9/9 |
 | 기획이 있으면 맞는 스킬부터 읽는다 🙋 | 📜 `rules/new-app-ask-first.md` | `suite.sh` r01·x01·a01·u01·s02 | `gpt-6.1-terra` 네 사례 1/12 → 11/12 |
@@ -19,7 +19,8 @@
 | 시작 알림 + 다음 작업 안내 🙋 | 📝 vibe-build(v0.8.3부터 `echo` 명령으로 띄움) | `suite.sh` x01, `start-notice.py` | `gpt-6.3-astra` 5/5(v0.8.2까지, 다시 센 값). `gpt-6.1-terra` v0.8.3 1/4 → v0.8.4 규칙 파일로 9/9 |
 | 로그인을 부탁할 때 터미널 여는 방법부터 🙋 | 📝 vibe-setup, vibe-ship 4번 | `suite.sh` s02(가짜 Vercel) | 0/5 → 3/3 |
 | 배포 뒤 휴대폰에서도 열어 보라고 안내 🙋 | 📝 vibe-ship 마지막 안내 | `suite.sh` s01(가짜 Vercel) | 3/5 → 3/3 |
-| 같은 오류 2번이면 전제부터 확인 🤖 | 📝 vibe-fix | 없음 | 시험 안 함 |
+| 같은 오류 2번이면 전제부터 확인 🤖 | 📝 vibe-fix 멈춤 규칙 | `suite.sh` f01 | `gpt-6.1-terra` 예전 글(멈추고 묻기만) 0/3 → 8/8. Claude Code 2/2 |
+| 고친 뒤 "앱을 껐다 켜고 새로고침"을 알린다 🤖 | 📝 vibe-fix 5번 "보는 법" | `suite.sh` f02 | `gpt-6.1-terra` 0/6 → 5/5. Claude Code 2/2(고치기 전 값은 재지 않음) |
 | 상업용 앱은 Netlify, 비상업용은 Vercel. 분명하지 않으면 묻는다 🙋 | 📝 vibe-start `references/questions.md` 2-1, `stack.md` | `suite.sh` y01·y02 | 묻기 0/2 → 2/3, 배포처는 맞게 고름 |
 
 ## 모델에 따라 다르다 (Codex, 2026-12-26)
