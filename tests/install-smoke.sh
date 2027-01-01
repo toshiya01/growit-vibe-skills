@@ -5,6 +5,7 @@ set -uo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export HOME="$T/home" GROWIT_VIBE_STATE="$T/home/.growit-vibe" GIT_CONFIG_GLOBAL="$T/gitconfig"
+unset CODEX_HOME  # 설정돼 있으면 설치가 가짜 홈이 아니라 진짜 Codex 규칙 파일을 고친다
 mkdir -p "$HOME"; git config --global user.name t; git config --global user.email t@t; git config --global init.defaultBranch main
 fail=0; ok() { echo "  ✓ $1"; }; bad() { echo "  ✗ $1"; fail=1; }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
@@ -69,6 +70,10 @@ git config --global init.templateDir "$T/my-template"; "$W/install.sh" claude --
 check "이미 다른 git 템플릿을 쓰면 건드리지 않음" '[ "$(git config --global init.templateDir)" = "$T/my-template" ]'
 git config --global --unset init.templateDir; "$W/install.sh" claude >/dev/null 2>&1
 check "다시 설치하면 설정이 돌아옴" '[ "$(git config --global init.templateDir)" = "$TPL" ]'
+"$W/install.sh" antigravity --no-rules >/dev/null 2>&1
+check "규칙 파일이 없는 도구(antigravity)의 --no-rules도 git 설정을 끔" '[ -z "$(git config --global init.templateDir)" ]'
+"$W/install.sh" antigravity --rules >/dev/null 2>&1
+check "그 도구의 --rules로 다시 켬" '[ "$(git config --global init.templateDir)" = "$TPL" ]'
 
 echo "다시 설치·백업"
 echo "내가 고침" >> "$HOME/.claude/skills/vibe-fix/SKILL.md"

@@ -56,8 +56,8 @@ ask() {
         --allowedTools 'Bash(git:*)' 'Bash(npm:*)' 'Bash(npx:*)' 'Bash(node:*)' 'Bash(python3:*)' 'Bash(python:*)' 'Bash(pip:*)' 'Bash(pip3:*)' \
           'Bash(ls:*)' 'Bash(cat:*)' 'Bash(mkdir:*)' 'Bash(curl:*)' 'Bash(cd:*)' 'Bash(sleep:*)' 'Bash(kill:*)' 'Bash(lsof:*)' 'Bash(~/.growit-vibe/update-check:*)' \
           'Bash(.venv/bin/pip:*)' 'Bash(.venv/bin/python:*)' 'Bash(.venv/bin/python3:*)' 'Bash(.venv/bin/flask:*)' 'Bash(flask:*)' 'Bash(source:*)' \
-          'Bash(printenv:*)' 'Bash(echo:*)' 'Bash(which:*)' 'Bash(test:*)' 'Bash(grep:*)' 'Bash(head:*)' 'Bash(tail:*)' 'Bash(touch:*)' 'Bash(pkill:*)' \
-        --disallowedTools 'Bash(open:*)' 'Bash(osascript:*)' < /dev/null > "$d/events.jsonl" 2>/dev/null &
+          'Bash(printenv:*)' 'Bash(echo:*)' 'Bash(which:*)' 'Bash(test:*)' 'Bash(grep:*)' 'Bash(head:*)' 'Bash(tail:*)' 'Bash(touch:*)' \
+        --disallowedTools 'Bash(open:*)' 'Bash(osascript:*)' 'Bash(pkill:*)' 'Bash(killall:*)' < /dev/null > "$d/events.jsonl" 2>/dev/null &
       # 답이 나온 뒤에도 AI가 켜 둔 시험 서버가 있으면 Claude Code가 끝나지 않는다. 첫 답이 나오면 정리한다
       local cpid=$!
       while kill -0 "$cpid" 2>/dev/null; do

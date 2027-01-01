@@ -45,7 +45,7 @@ Claude Code · Codex · Antigravity · Grok Build · Hermes에 같은 파일로 
 |---|---|---|
 | "Node 설치해줘" | 설치 확인 → 공식 설치 → 버전 확인 | 관리자 비밀번호 |
 | "깃허브에 올려줘" | 저장소 만들기(기본 비공개) → 코드 올리기 → 주소 알려 주기 | GitHub 로그인 |
-| "Cloudflare 가입하고 연결해줘" | 프로젝트·저장 공간 만들기 → 앱에 연결 → 기록 | 가입·로그인·인증 |
+| "Supabase 가입하고 연결해줘" | 프로젝트·저장 공간 만들기 → 앱에 연결 → 기록 | 가입·로그인·인증 |
 | "API 키 받아서 넣어줘" | 키 만들기 → `.env`에 바로 넣기 (채팅엔 안 보임) | 로그인 |
 | "화면 눌러 봐줘" | 앱을 브라우저로 열어 직접 눌러 보고 캡처로 보여 주기 | 없음 |
 
@@ -81,7 +81,7 @@ cd growit-vibe-skills
 ```powershell
 git clone https://github.com/toshiya01/growit-vibe-skills.git
 cd growit-vibe-skills
-powershell -ExecutionPolicy Bypass -File install.ps1 claude   # 또는 codex / antigravity / hermes / all
+powershell -ExecutionPolicy Bypass -File install.ps1 claude   # 또는 codex / antigravity / grok / hermes / all
 ```
 
 프로젝트 하나에만 넣으려면 그 프로젝트 폴더에서 `경로/install.sh claude --project`(Windows는 `… install.ps1 claude -Project`).

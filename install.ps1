@@ -92,13 +92,19 @@ function Get-RulesFile([string]$tool) {  # 도구별 전역 규칙 파일(확인
   return ""
 }
 
-function Write-Rules([string]$tool) {  # 규칙 파일 끝에 "새 앱은 질문부터" 블록을 넣는다(있으면 새 내용으로 바꾼다). -NoRules면 뺀다
-  $f = Get-RulesFile $tool; if (-not $f) { return }
+function Set-RulesFlag {  # -NoRules/-Rules를 기억한다. 규칙 파일이 없는 도구(antigravity·grok·hermes)에서도 "저장 전 검사"가 같이 꺼지고 켜지게 도구와 상관없이 적는다
+  if ($Project) { return }
   $state = $env:GROWIT_VIBE_STATE; if (-not $state) { $state = Join-Path $HOME ".growit-vibe" }
   New-Item -ItemType Directory -Force $state | Out-Null
   $flag = Join-Path $state "no-rules"
   if ($Rules -eq "off") { [IO.File]::WriteAllText($flag, "") }
   if ($Rules -eq "on" -and (Test-Path $flag)) { Remove-Item -Force $flag }
+}
+
+function Write-Rules([string]$tool) {  # 규칙 파일 끝에 "새 앱은 질문부터" 블록을 넣는다(있으면 새 내용으로 바꾼다). -NoRules면 뺀다
+  $f = Get-RulesFile $tool; if (-not $f) { return }
+  $state = $env:GROWIT_VIBE_STATE; if (-not $state) { $state = Join-Path $HOME ".growit-vibe" }
+  $flag = Join-Path $state "no-rules"
   $utf8 = New-Object Text.UTF8Encoding $false
   $old = ""; if (Test-Path $f) { $old = [IO.File]::ReadAllText($f) }
   $had = $old.Contains($RulesBegin)
@@ -146,6 +152,7 @@ function Write-GitTemplate {  # 새로 만드는 git 저장소에 "저장 전 �
 }
 
 function Install-One([string]$tool) {
+  Set-RulesFlag
   if ($RulesOnly) { Write-Rules $tool; Write-GitTemplate; return }
   $d = Get-Dest $tool
   if (-not $d) { Write-Host "- ${tool}: 프로젝트 설치 미지원 (-Project 없이 다시 실행)"; return }

@@ -10,6 +10,7 @@ $env:HOME = $FakeHome; $env:USERPROFILE = $FakeHome
 $env:HOMEDRIVE = [IO.Path]::GetPathRoot($FakeHome).TrimEnd('\', '/'); $env:HOMEPATH = $FakeHome.Substring($env:HOMEDRIVE.Length)
 $env:GROWIT_VIBE_STATE = Join-Path $FakeHome ".growit-vibe"
 $env:GIT_CONFIG_GLOBAL = Join-Path $T "gitconfig"
+Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue  # 설정돼 있으면 설치가 가짜 홈이 아니라 진짜 Codex 규칙 파일을 고친다
 git config --global user.name t; git config --global user.email t@t; git config --global init.defaultBranch main; git config --global core.autocrlf false
 $Ps = (Get-Process -Id $PID).Path
 $script:Fail = 0
@@ -104,6 +105,10 @@ git config --global init.templateDir "C:/my-template"; Run $Inst @("claude", "-R
 Check "이미 다른 git 템플릿을 쓰면 건드리지 않음" { "$(git config --global init.templateDir)".Trim() -eq "C:/my-template" }
 git config --global --unset init.templateDir; Run $Inst @("claude") | Out-Null
 Check "다시 설치하면 설정이 돌아옴" { ("$(git config --global init.templateDir)".Trim() -replace '\\', '/') -eq $Tpl }
+Run $Inst @("antigravity", "-NoRules") | Out-Null
+Check "규칙 파일이 없는 도구(antigravity)의 -NoRules도 git 설정을 끔" { -not "$(git config --global init.templateDir)".Trim() }
+Run $Inst @("antigravity", "-Rules") | Out-Null
+Check "그 도구의 -Rules로 다시 켬" { ("$(git config --global init.templateDir)".Trim() -replace '\\', '/') -eq $Tpl }
 
 "다시 설치·백업"
 Add-Content (Join-Path $FakeHome ".claude/skills/vibe-fix/SKILL.md") "내가 고침"

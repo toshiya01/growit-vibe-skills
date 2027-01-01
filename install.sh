@@ -87,11 +87,16 @@ rules_file() {  # 도구별 전역 규칙 파일(확인된 도구만). 프로젝
   esac
 }
 
+set_rules_flag() {  # --no-rules/--rules를 기억한다. 규칙 파일이 없는 도구(antigravity·grok·hermes)에서도 "저장 전 검사"가 같이 꺼지고 켜지게 도구와 상관없이 적는다
+  [ "$SCOPE" = "--project" ] && return 0
+  local state="${GROWIT_VIBE_STATE:-$HOME/.growit-vibe}"
+  mkdir -p "$state"
+  case "$RULES" in off) touch "$state/no-rules" ;; on) rm -f "$state/no-rules" ;; esac
+}
+
 write_rules() {  # $1 = 도구. 규칙 파일 끝에 "새 앱은 질문부터" 블록을 넣는다(있으면 새 내용으로 바꾼다). --no-rules면 뺀다
   local tool="$1" f state="${GROWIT_VIBE_STATE:-$HOME/.growit-vibe}" tmp had=""
   f="$(rules_file "$tool")"; [ -n "$f" ] || return 0
-  mkdir -p "$state"
-  [ "$RULES" = off ] && touch "$state/no-rules"; [ "$RULES" = on ] && rm -f "$state/no-rules"
   [ -f "$f" ] && grep -qF "$RULES_BEGIN" "$f" && had=1
   if [ -n "$had" ] && ! grep -qF "$RULES_END" "$f"; then
     echo "  ! 규칙 파일의 Growit 블록 끝 표시가 없어서 건드리지 않았어요: $f"; return 0
@@ -135,6 +140,7 @@ write_git_template() {  # 새로 만드는 git 저장소에 "저장 전 검사"(
 
 install_one() {  # $1 = 도구, $2 = link 여부(1이면 링크)
   local tool="$1" link="${2:-}" d n
+  set_rules_flag
   if [ -n "$RULESONLY" ]; then write_rules "$tool"; write_git_template; return; fi
   d="$(dest "$tool")"
   if [ -z "$d" ]; then echo "- $tool: 프로젝트 설치 미지원 (--project 없이 다시 실행)"; return; fi
